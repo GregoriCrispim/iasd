@@ -452,7 +452,6 @@ HTML;
                     <li>Agendamento de cerimônias</li>
                     <li>Orientações sobre documentos necessários</li>
                     <li>Marcação de pré-matrimoniais</li>
-                    <li>Certificado de casamento religioso</li>
                 </ul>
             </div>
 
@@ -488,8 +487,6 @@ HTML;
                 <h4><i class="bi bi-journals"></i> Registros e Certificados</h4>
                 <ul>
                     <li>Certidões de batismo</li>
-                    <li>Certidões de casamento</li>
-                    <li>Segunda via de documentos</li>
                     <li>Atestados de membresia</li>
                 </ul>
             </div>
