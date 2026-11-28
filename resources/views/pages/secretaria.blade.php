@@ -411,17 +411,6 @@ HTML;
         @cmsBlock('intro', $secretariaIntroFallback)
     </div>
 
-    <!-- Seção Missão -->
-    <div class="missao-section acb-fullbleed">
-        <h2 class="acb-title-serif">MISSÃO DA SECRETARIA</h2>
-        <p>
-            Nossa missão é honrar a Deus através de um serviço exemplar, mantendo registros precisos, facilitar a comunicação e apoiar a liderança da igreja. Buscamos ser um canal de bênção, demonstrando o amor de Cristo em cada interação.
-        </p>
-        <p>
-            Trabalhamos para garantir que cada membro se sinta valorizado, cuidado e conectado à vida da igreja, mantendo a organização e a eficiência que contribuem para o avanço da obra de Deus em nossa comunidade.
-        </p>
-    </div>
-
     <!-- Seção Serviços -->
     <div class="servicos-section acb-fullbleed">
         <h2 class="acb-title-serif">SERVIÇOS DISPONÍVEIS</h2>
@@ -452,7 +441,6 @@ HTML;
                     <li>Agendamento de cerimônias</li>
                     <li>Orientações sobre documentos necessários</li>
                     <li>Marcação de pré-matrimoniais</li>
-                    <li>Certificado de casamento religioso</li>
                 </ul>
             </div>
 
@@ -488,8 +476,6 @@ HTML;
                 <h4><i class="bi bi-journals"></i> Registros e Certificados</h4>
                 <ul>
                     <li>Certidões de batismo</li>
-                    <li>Certidões de casamento</li>
-                    <li>Segunda via de documentos</li>
                     <li>Atestados de membresia</li>
                 </ul>
             </div>
@@ -561,6 +547,17 @@ HTML;
                 </div>
             </div>
         </div>
+    </div>
+
+    <!-- Seção Missão -->
+    <div class="missao-section acb-fullbleed">
+        <h2 class="acb-title-serif">MISSÃO DA SECRETARIA</h2>
+        <p>
+            Nossa missão é honrar a Deus através de um serviço exemplar, mantendo registros precisos, facilitar a comunicação e apoiar a liderança da igreja. Buscamos ser um canal de bênção, demonstrando o amor de Cristo em cada interação.
+        </p>
+        <p>
+            Trabalhamos para garantir que cada membro se sinta valorizado, cuidado e conectado à vida da igreja, mantendo a organização e a eficiência que contribuem para o avanço da obra de Deus em nossa comunidade.
+        </p>
     </div>
 
     <!-- Seção Convite -->
