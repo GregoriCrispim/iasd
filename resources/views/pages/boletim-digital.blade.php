@@ -387,12 +387,12 @@
                             @endif
                         </div>
 
-                        @if ($boletim['title'] || $boletim['text'])
+                        @if (!empty($boletim['title']) || !empty($boletim['text']))
                             <div class="boletim-feed__caption">
-                                @if ($boletim['title'])
+                                @if (!empty($boletim['title']))
                                     <h2>{{ $boletim['title'] }}</h2>
                                 @endif
-                                @if ($boletim['text'])
+                                @if (!empty($boletim['text']))
                                     <div class="boletim-feed__text-wrap">
                                         <div class="boletim-feed__text">
                                             <p>{!! $boletim['text'] !!}</p>
