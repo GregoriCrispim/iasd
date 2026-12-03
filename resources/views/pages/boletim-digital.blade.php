@@ -7,8 +7,7 @@
 @endpush
 
 @php
-    $boletimBase = 'img/boletim/boletim_28_11_2026';
-    $oracaoMinBase = $boletimBase . '/M. Oração';
+    $boletimBase = 'img/boletim/boletim_05_12_2026';
 
     $linkify = static function (?string $text): ?string {
         if ($text === null || $text === '') {
@@ -40,17 +39,10 @@
         ],
         [
             'type' => 'image',
-            'src' => $boletimBase . '/Entre Elas.jpg',
-            'alt' => 'Entre Elas — encontro remarcado',
-            'title' => 'Entre Elas',
-            'text' => 'Queridas mulheres, o encontro Entre Elas: Imagem com propósito, previsto para o dia 29 de novembro, será remarcado. Assim que a nova data for confirmada, vamos divulgá-la por aqui. Agradecemos a compreensão e esperamos vocês para esse momento especial! Ministério da Mulher | Igreja Adventista Central de Brasília.',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Oi Amiga!.jpg',
-            'alt' => 'Oi Amiga — capacitação para estudos bíblicos',
-            'title' => 'Oi Amiga',
-            'text' => 'Se você tem o desejo de compartilhar a Palavra de Deus, mas nunca deu um estudo bíblico e não sabe por onde começar, este convite é para você. As reuniões serão on-line. Nosso objetivo é apresentar um material exclusivo e compartilhar dicas práticas e simples para capacitar você a iniciar estudos bíblicos com as amigas que têm participado dos eventos da nossa igreja. Não se preocupe com a falta de experiência: este será um espaço de apoio, aprendizado e encorajamento mútuo. Queremos caminhar de mãos dadas com você nessa missão. Reserve a sua agenda. Acesse o link e inscreva-se: https://docs.google.com/forms/d/e/1FAIpQLSfyTOpyHObLtKZi4doWD-2094Yoy5GAEN9cm0oSxQZK-isRZQ/viewform',
+            'src' => $boletimBase . '/PG FEm.jpeg',
+            'alt' => 'Pequeno Grupo Feminino',
+            'title' => 'PG Feminino',
+            'text' => 'Atenção mulheres! Temos um encontro especial a cada 15 dias no nosso PG Feminino, um espaço de acolhimento, amizade e fé. Fale com a líder do Ministério da Mulher Cristiane Barreto, para participar. Nos reunimos às quintas-feiras a cada 15 dias. Participe conosco!',
         ],
         [
             'type' => 'image',
@@ -96,13 +88,6 @@
         ],
         [
             'type' => 'image',
-            'src' => $oracaoMinBase . '/Oração 21-11.jpg',
-            'alt' => 'Reunião de Oração — férias até março de 2027',
-            'title' => 'Reunião de Oração',
-            'text' => 'Estamos de férias e retornaremos em Março de 2027. Até lá!',
-        ],
-        [
-            'type' => 'image',
             'src' => $boletimBase . '/Entrega de livros.jpg',
             'alt' => 'Entrega de livros — Impacto Esperança',
             'title' => 'Entrega de Livros',
@@ -142,13 +127,6 @@
             'alt' => 'App Tesouros do Céu',
             'title' => 'App de Adoração para Crianças',
             'text' => 'A APLaC lança APP gratuito para ensinar educação financeira para as novas gerações. "Tesouros do Céu" é uma ferramenta didática e divertida que reúne tarefas, pontos, avatares bíblicos e devocional diário para ajudar os pais a ensinar mordomia cristã desde a infância. https://noticias.adventistas.org/pt/tesouros-do-ceu/',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Saúde.jpeg',
-            'alt' => 'Classe de Saúde — câncer de próstata',
-            'title' => 'Classe de Saúde',
-            'text' => 'Câncer de próstata — da base patológica ao diagnóstico precoce. O câncer de próstata é uma das neoplasias malignas mais relevantes na saúde masculina. Caracteriza-se, predominantemente, pelo desenvolvimento de adenocarcinomas, decorrentes de alterações celulares, moleculares e genéticas que favorecem a proliferação desordenada das células glandulares. Seu desenvolvimento está associado a fatores como envelhecimento, predisposição genética e histórico familiar. Um dos principais desafios é que a doença pode permanecer assintomática em suas fases iniciais. Compreender sua anatomia, histologia e evolução patológica é essencial para aprimorar a investigação clínica e o diagnóstico precoce, que envolve avaliação médica, PSA, exames de imagem e, quando indicada, biópsia. Ciência, informação qualificada e acompanhamento médico são fundamentais para a prevenção, a detecção oportuna e o cuidado integral com a saúde do homem.',
         ],
         [
             'type' => 'image',
@@ -201,6 +179,13 @@
         ],
         [
             'type' => 'image',
+            'src' => $boletimBase . '/CEMAB.jpeg',
+            'alt' => 'Recital CEMAB — 08/12 e 10/12',
+            'title' => 'Recital CEMAB',
+            'text' => 'VEM AÍ O RECITAL CEMAB! Um momento muito especial, repleto de música, talento e emoção! Nos dias 08 e 10 de dezembro, às 19h30, no Salão Jovem. Venha vivenciar essa experiência inesquecível e celebrar conosco o empenho e a dedicação de nossos alunos. Sua presença tornará esta noite ainda mais brilhante! Te esperamos lá!',
+        ],
+        [
+            'type' => 'image',
             'src' => $boletimBase . '/Clube do Livro.jpg',
             'alt' => 'Clube do Livro Cristão',
             'title' => 'Clube do Livro',
@@ -229,52 +214,10 @@
         ],
         [
             'type' => 'image',
-            'src' => $boletimBase . '/ADIADO SPJ.jpg',
-            'alt' => 'Só Para Jovens — adiado',
-            'title' => 'Só Para Jovens',
-            'text' => 'ADIADO.',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Super Sexta.jpeg',
-            'alt' => 'Super Sexta — 3ª edição',
-            'title' => 'Sexta Jovem',
-            'text' => 'A SUPER SEXTA ESTÁ DE VOLTA! Vem aí a 3ª edição! Uma noite especial de louvor, adoração e reflexão, com Daniel Lüdtke e Pastor Matheus Tavares. Convide seus amigos e venha viver essa experiência com a gente! Próxima sexta, dia 27 de novembro às 19h30 aqui na Igreja Adventista Central de Brasília. SUPER SEXTA, você não vai querer ficar de fora!',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/JA musical capa.jpg',
-            'alt' => 'Culto Jovem Musical — 28/11',
-            'title' => 'Musical Jovem',
-            'text' => 'Sábado, 28/11/26, às 17h, teremos um Culto Jovem Musical Especial! Será uma tarde inesquecível com a participação especial dos cantores Denis Monteiro e Daniel Lüdtke, trazendo louvores e mensagens que vão encher os corações das nossas crianças e jovens de alegria e esperança. TRAGA 1KG DE ALIMENTO NÃO PERECÍVEL, ROUPAS, SAPATOS ENTRE OUTRAS DOAÇÕES E CONTRIBUA COM O MUTIRÃO DE NATAL 2026 — Sua doação ajudará a transformar o Natal e o Ano Novo de muitas famílias. Colabore! Esperamos por vocês!',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/28-11-ASA Aberta.jpg',
-            'alt' => 'ASA Aberta — 28/11',
-            'title' => 'ASA Aberta',
-            'text' => 'No sábado, 28/11/26, após o pôr do sol, a ASA estará aberta para receber você com pizzas e lanches deliciosos a preços acessíveis, em um ambiente acolhedor e descontraído, perfeito para reencontrar amigos e fazer novas conexões. Aproveite!',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Capa com taças.jpg',
-            'alt' => '2º Final de Semana da Família',
-            'title' => 'Final de Semana da Família',
-            'text' => 'Participe do 2º Final de Semana da Família dia 28/11, às 9h, com o sermão especial do Pastor Alacy Barbosa, "A Importância dos Jovens no Relacionamento Familiar"; fortaleça os laços do seu lar e seja uma bênção convidando uma família amiga, que será presenteada com um livro de meditações.',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Capa com taças.jpg',
-            'alt' => 'Palestra para Casais — Saúde Emocional do Casal',
-            'title' => 'Palestra para Casais',
-            'text' => 'Invista na harmonia do seu casamento participando da Palestra para Casais – Saúde Emocional do Casal com RENOVAÇÃO DOS VOTOS MATRIMONIAIS, dia 28/11, às 17h, e aproveite a oportunidade para convidar uma família não adventista para receber um presente especial de fé e esperança.',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Capa 29-11.jpg',
-            'alt' => 'Culto Renovando os Votos da Família — 29/11',
-            'title' => 'Culto de Renovação de Votos',
-            'text' => 'Celebre o amor e o compromisso eterno com seu cônjuge no Culto: Renovando os Votos da Família perante Deus, dia 29/11, às 19h, na Igreja Central de Brasília; traga uma família convidada para vivenciar essa noite emocionante e ser presenteada com uma meditação especial.',
+            'src' => $boletimBase . '/Empresários divulg.jpeg',
+            'alt' => 'Congresso da Federação de Empreendedores Adventistas do DF',
+            'title' => 'Empresários',
+            'text' => 'No próximo domingo, dia 13 de dezembro, será realizado o Congresso da Federação de Empreendedores Adventistas do DF, um dia inteiro repleto de palestras com temas relevantes e diversos, pensados especialmente para empreendedores adventistas. Além de muito conteúdo, contaremos com dinâmicas focadas em criar e fortalecer seu networking, divulgando seus negócios e áreas de atuação. E para fechar o dia com chave de ouro, teremos uma deliciosa pizzada! Não perca essa oportunidade! Faça já a sua inscrição escaneando o QR Code.',
         ],
         [
             'type' => 'image',
@@ -288,14 +231,14 @@
             'src' => $boletimBase . '/30 anos CJB.jpeg',
             'alt' => 'Coral Jovem de Brasília — 30 anos',
             'title' => 'CJB 30 Anos',
-            'text' => 'O Coral Jovem de Brasília tem a honra de convidar você e sua família para o musical inesquecível: NOSSA HERANÇA. Foram 30 ANOS DE VOZES, HISTÓRIAS E FÉ! Cada nota cantada deixou uma marca. Cada geração guardou a promessa. Uma retrospectiva musical dos nossos 30 anos. Venha reviver momentos marcantes, reencontrar vozes que fizeram história e celebrar o legado que nos trouxe até aqui. No próximo sábado, dia 05/12, às 19 horas. Venha!',
+            'text' => 'O Coral Jovem de Brasília tem a honra de convidar você e sua família para o musical inesquecível: NOSSA HERANÇA. Foram 30 ANOS DE VOZES, HISTÓRIAS E FÉ! Cada nota cantada deixou uma marca. Cada geração guardou a promessa. Uma retrospectiva musical dos nossos 30 anos. Venha reviver momentos marcantes, reencontrar vozes que fizeram história e celebrar o legado que nos trouxe até aqui. No sábado, dia 05/12, às 19 horas. Venha!',
         ],
         [
             'type' => 'image',
             'src' => $boletimBase . '/Messiah.jpg',
             'alt' => 'Concerto Messiah de Händel',
             'title' => 'Messiah',
-            'text' => 'No dia 06/12/26, viveremos um momento muito especial e você é o nosso convidado de honra! Venha se emocionar com uma seleção de trechos da obra-prima de G. F. Händel, interpretada pelo Coral Adventista de Brasília, Orquestra Adventista de Brasília e Convidados. Teremos uma programação intensa com: Oficina de Biscoitos Natalinos às 17h (somente para os inscritos previamente) — inscrições: https://forms.gle/p2DpvMwahiwSDpT87; Presépio Vivo durante a programação; Concerto Messiah de Händel às 19h. Presépio Vivo — um espaço preparado com todo carinho, perfeito para registrar lindas fotos em família, guardar boas memórias e garantir aquele clique super instagramável! Retire seu ingresso gratuito: https://www.sympla.com.br/evento/concerto-de-natal-messiah-de-hndel-excertos/3667683',
+            'text' => 'No domingo, dia 06/12/26, viveremos um momento muito especial e você é o nosso convidado de honra! Venha se emocionar com uma seleção de trechos da obra-prima de G. F. Händel, interpretada pelo Coral Adventista de Brasília, Orquestra Adventista de Brasília e Convidados. Teremos uma programação intensa com: Oficina de Biscoitos Natalinos às 17h (somente para os inscritos previamente) — inscrições: https://forms.gle/p2DpvMwahiwSDpT87; Presépio Vivo durante a programação; Concerto Messiah de Händel às 19h. Presépio Vivo — um espaço preparado com todo carinho, perfeito para registrar lindas fotos em família, guardar boas memórias e garantir aquele clique super instagramável! Retire seu ingresso gratuito: https://www.sympla.com.br/evento/concerto-de-natal-messiah-de-hndel-excertos/3667683',
         ],
         [
             'type' => 'image',
@@ -313,13 +256,18 @@
         ],
         [
             'type' => 'image',
-            'src' => $boletimBase . '/Canal APLAC.jpeg',
+            'src' => $boletimBase . '/ZAP.jpg',
             'alt' => 'Canal Adventistas Central Brasília no WhatsApp',
             'title' => 'Canal',
             'text' => 'Perdeu algum detalhe dos nossos anúncios? Não se preocupe. O Central Informa está disponível no nosso canal oficial no WhatsApp para manter você atualizado. Siga o canal: Adventistas Central Brasília! Acesse o link https://whatsapp.com/channel/0029VaY6Z5UJJhzdkYF51D1T e faça parte desta comunidade.',
         ],
 
         // Sem descrição no script
+        [
+            'type' => 'image',
+            'src' => $boletimBase . '/Oi Amiga!.jpg',
+            'alt' => 'Oi Amiga',
+        ],
         [
             'type' => 'image',
             'src' => $boletimBase . '/Bordado.jpg',
@@ -339,11 +287,6 @@
             'type' => 'image',
             'src' => $boletimBase . '/BISCOITOS NATALINOS.jpg',
             'alt' => 'Biscoitos natalinos',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/ZAP.jpg',
-            'alt' => 'WhatsApp',
         ],
     ];
 
