@@ -269,7 +269,7 @@
 <div class="galeria-container">
 
     @if(count($carrossel) > 0)
-        <div class="galeria-carrossel" id="galeriaCarrossel" role="region" aria-label="Fotos recentes da galeria">
+        <div class="galeria-carrossel" id="galeriaCarrossel" role="region" aria-label="Fotos recentes da galeria" data-autoplay-ms="{{ (int) ($carrosselDurationMs ?? 5000) }}">
             <div class="galeria-carrossel-track">
                 @foreach($carrossel as $index => $item)
                     <a href="{{ route('galeria.show', $item['eventoId']) }}"

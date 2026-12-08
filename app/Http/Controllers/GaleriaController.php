@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GalleryAlbum;
+use App\Models\GalleryCarouselSetting;
 use App\Models\GalleryPhoto;
 use App\Services\GalleryCarouselBuilder;
 use App\Services\GalleryImageProcessor;
@@ -41,10 +42,13 @@ class GaleriaController extends Controller
             $months[$evento['monthKey']] = $evento['monthLabel'];
         }
 
+        $carouselSettings = GalleryCarouselSetting::current();
+
         return view('pages.galeria.index', [
             'eventos' => $eventos,
             'months' => $months,
-            'carrossel' => app(GalleryCarouselBuilder::class)->build(),
+            'carrossel' => app(GalleryCarouselBuilder::class)->build($carouselSettings),
+            'carrosselDurationMs' => $carouselSettings->slideDurationMs(),
         ]);
     }
 

@@ -8,10 +8,8 @@
     const urls = {
         settings: root.dataset.settingsUrl,
         preview: root.dataset.previewUrl,
-        materialize: root.dataset.materializeUrl,
         store: root.dataset.storeUrl,
         frame: root.dataset.frameUrl,
-        reorder: root.dataset.reorderUrl,
         destroyPhotoTpl: root.dataset.destroyPhotoUrlTemplate,
         albumPhotosTpl: root.dataset.albumPhotosUrlTemplate,
     };
@@ -19,14 +17,24 @@
     const boot = safeJson((document.getElementById('admCarouselBoot') || {}).textContent, {});
     let settings = boot.settings || {};
     let slides = boot.slides || [];
+    let albums = boot.albums || [];
+    let settingsSnapshot = null;
+    let editingSettings = false;
     let liveIndex = 0;
     let liveTimer = null;
-    let dragItem = null;
     let frameDraft = null;
     let panState = null;
-    let saveFrameTimer = null;
+    let addAlbumId = null;
+    let addPage = 1;
+    let addLastPage = 1;
 
     const els = {
+        settingsFields: document.getElementById('admCarouselSettingsFields'),
+        settingsFoot: document.getElementById('admCarouselSettingsFoot'),
+        settingsStatus: document.getElementById('admCarouselSettingsStatus'),
+        editBtn: document.getElementById('admCarouselEditSettings'),
+        saveBtn: document.getElementById('admCarouselSaveSettings'),
+        cancelBtn: document.getElementById('admCarouselCancelSettings'),
         countLabel: document.getElementById('admCarouselCountLabel'),
         previewEmpty: document.getElementById('admCarouselPreviewEmpty'),
         live: document.getElementById('admCarouselLive'),
@@ -34,22 +42,24 @@
         liveDots: document.getElementById('admCarouselLiveDots'),
         livePrev: document.getElementById('admCarouselLivePrev'),
         liveNext: document.getElementById('admCarouselLiveNext'),
-        filmstrip: document.getElementById('admCarouselFilmstrip'),
-        settingsStatus: document.getElementById('admCarouselSettingsStatus'),
-        materializeBtn: document.getElementById('admCarouselMaterialize'),
         albumSource: document.getElementById('cfgAlbumSource'),
         albumLimit: document.getElementById('cfgAlbumLimit'),
         photoStrategy: document.getElementById('cfgPhotoStrategy'),
         photosPerAlbum: document.getElementById('cfgPhotosPerAlbum'),
         targetCount: document.getElementById('cfgTargetCount'),
+        slideDuration: document.getElementById('cfgSlideDuration'),
         reshuffle: document.getElementById('cfgReshuffle'),
         albumGrid: document.getElementById('cfgAlbumGrid'),
         selectedAlbums: root.querySelector('[data-selected-albums]'),
         recentOnly: root.querySelectorAll('[data-recent-only]'),
         randomOnly: root.querySelectorAll('[data-random-only]'),
-        albumSelect: document.getElementById('admCarouselAlbum'),
-        photosEl: document.getElementById('admCarouselPhotos'),
-        photosEmpty: document.getElementById('admCarouselPhotosEmpty'),
+        addModal: document.getElementById('admCarouselAddModal'),
+        addHint: document.getElementById('admCarouselAddHint'),
+        addAlbums: document.getElementById('admCarouselAddAlbums'),
+        addPhotosWrap: document.getElementById('admCarouselAddPhotosWrap'),
+        addPhotos: document.getElementById('admCarouselAddPhotos'),
+        addPager: document.getElementById('admCarouselAddPager'),
+        addPageLabel: document.getElementById('admCarouselAddPageLabel'),
         frameModal: document.getElementById('admCarouselFrameModal'),
         viewport: document.getElementById('admCarouselViewport'),
         viewportImg: document.getElementById('admCarouselViewportImg'),
@@ -105,21 +115,27 @@
         return 'object-position: ' + origin + '; transform-origin: ' + origin + '; transform: scale(' + z + ');';
     }
 
-    function isManual() {
-        return settings.mode === 'manual';
+    function autoplayMs() {
+        return Math.max(1000, Number(settings.slide_duration_ms || 5000));
     }
 
-    function syncSettingsFormVisibility() {
+    function syncConditionalFields() {
         const selected = els.albumSource.value === 'selected';
         const random = els.photoStrategy.value === 'random';
         if (els.selectedAlbums) els.selectedAlbums.hidden = !selected;
         els.recentOnly.forEach((el) => { el.hidden = selected; });
         els.randomOnly.forEach((el) => { el.hidden = !random; });
-        root.querySelectorAll('[data-mode]').forEach((btn) => {
-            btn.classList.toggle('is-active', btn.getAttribute('data-mode') === settings.mode);
+    }
+
+    function setSettingsEditing(on) {
+        editingSettings = !!on;
+        els.settingsFields.disabled = !editingSettings;
+        els.settingsFoot.hidden = !editingSettings;
+        els.editBtn.hidden = editingSettings;
+        root.querySelectorAll('[data-settings-sselect]').forEach((el) => {
+            el.classList.toggle('is-disabled', !editingSettings);
         });
-        if (els.materializeBtn) els.materializeBtn.hidden = isManual();
-        root.querySelector('[data-auto-settings]')?.classList.toggle('is-manual-mode', isManual());
+        if (!editingSettings) closeAllSettingsSelects();
     }
 
     function readSettingsFromForm() {
@@ -127,7 +143,6 @@
             .map((input) => Number(input.value));
 
         return {
-            mode: settings.mode === 'manual' ? 'manual' : 'auto',
             album_source: els.albumSource.value,
             album_limit: Number(els.albumLimit.value || 1),
             selected_album_ids: selectedIds,
@@ -135,55 +150,64 @@
             photos_per_album: Number(els.photosPerAlbum.value || 1),
             target_count: Number(els.targetCount.value || 0),
             reshuffle_on_view: !!els.reshuffle.checked,
+            slide_duration_sec: Number(els.slideDuration.value || 5),
         };
     }
 
     function applySettingsToForm(next) {
-        settings = next;
-        els.albumSource.value = next.album_source || 'recent';
-        els.albumLimit.value = String(next.album_limit || 3);
-        els.photoStrategy.value = next.photo_strategy || 'random';
-        els.photosPerAlbum.value = String(next.photos_per_album || 4);
-        els.targetCount.value = String(next.target_count ?? 10);
-        els.reshuffle.checked = !!next.reshuffle_on_view;
-        const selected = new Set((next.selected_album_ids || []).map(Number));
+        settings = next || settings;
+        els.albumSource.value = settings.album_source || 'recent';
+        els.albumLimit.value = String(settings.album_limit || 3);
+        els.photoStrategy.value = settings.photo_strategy || 'random';
+        els.photosPerAlbum.value = String(settings.photos_per_album || 4);
+        els.targetCount.value = String(settings.target_count ?? 10);
+        els.slideDuration.value = String(settings.slide_duration_sec || Math.round((settings.slide_duration_ms || 5000) / 1000));
+        els.reshuffle.checked = !!settings.reshuffle_on_view;
+        const selected = new Set((settings.selected_album_ids || []).map(Number));
         els.albumGrid.querySelectorAll('input[type="checkbox"]').forEach((input) => {
             input.checked = selected.has(Number(input.value));
         });
-        syncSettingsFormVisibility();
+        syncConditionalFields();
+        root.querySelectorAll('[data-settings-sselect]').forEach(renderSettingsSelectValue);
     }
 
-    function setSlides(next) {
+    function setSlides(next, keepIndex) {
+        const previousPhotoId = keepIndex && slides[liveIndex] ? slides[liveIndex].photo_id : null;
         slides = Array.isArray(next) ? next : [];
-        renderAll();
+        renderAll(previousPhotoId);
     }
 
-    function renderAll() {
+    function renderAll(preferPhotoId) {
         const total = slides.length;
-        els.countLabel.textContent = total + (total === 1 ? ' foto' : ' fotos')
-            + (isManual() ? ' · personalizado' : ' · automático');
+        els.countLabel.textContent = total + (total === 1 ? ' foto' : ' fotos');
         els.previewEmpty.hidden = total > 0;
         els.live.hidden = total === 0;
-        renderLive();
-        renderFilmstrip();
+        renderLive(preferPhotoId);
     }
 
-    function renderLive() {
+    function renderLive(preferPhotoId) {
         stopLive();
         els.liveTrack.innerHTML = '';
         els.liveDots.innerHTML = '';
         if (!slides.length) return;
 
+        let startIndex = 0;
+        if (preferPhotoId != null) {
+            const found = slides.findIndex((s) => Number(s.photo_id) === Number(preferPhotoId));
+            if (found >= 0) startIndex = found;
+        }
+
         slides.forEach((slide, index) => {
             const item = document.createElement('div');
-            item.className = 'adm-carousel__live-slide' + (index === 0 ? ' is-active' : '');
+            item.className = 'adm-carousel__live-slide' + (index === startIndex ? ' is-active' : '');
             item.dataset.index = String(index);
+            item.dataset.photoId = String(slide.photo_id);
 
             const img = document.createElement('img');
             img.alt = slide.eventoTitle || slide.album_title || '';
             img.decoding = 'async';
             img.style.cssText = cropStyle(slide);
-            if (index === 0) {
+            if (index === startIndex) {
                 img.src = slide.imageUrl;
                 img.loading = 'eager';
             } else {
@@ -200,7 +224,7 @@
             const actions = document.createElement('div');
             actions.className = 'adm-carousel__live-actions';
             actions.innerHTML =
-                '<button type="button" class="btn btn-secondary btn-sm" data-frame-photo title="Reenquadrar"><i class="bi bi-crop"></i></button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-frame-photo title="Reenquadrar"><i class="bi bi-crop"></i> Enquadrar</button>' +
                 '<button type="button" class="btn btn-danger btn-sm" data-remove-photo title="Remover"><i class="bi bi-trash"></i></button>';
             actions.querySelector('[data-frame-photo]').addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -218,14 +242,13 @@
 
             const dot = document.createElement('button');
             dot.type = 'button';
-            dot.className = 'adm-carousel__live-dot' + (index === 0 ? ' is-active' : '');
+            dot.className = 'adm-carousel__live-dot' + (index === startIndex ? ' is-active' : '');
             dot.setAttribute('aria-label', 'Ir para foto ' + (index + 1));
-            dot.addEventListener('click', () => showLive(index));
+            dot.addEventListener('click', () => showLive(index, true));
             els.liveDots.appendChild(dot);
         });
 
-        liveIndex = 0;
-        showLive(0);
+        showLive(startIndex, false);
         startLive();
     }
 
@@ -238,19 +261,20 @@
         delete img.dataset.src;
     }
 
-    function showLive(index) {
+    function showLive(index, restart) {
         if (!slides.length) return;
         liveIndex = (index + slides.length) % slides.length;
         loadLiveImage(liveIndex);
         loadLiveImage((liveIndex + 1) % slides.length);
         Array.from(els.liveTrack.children).forEach((el, i) => el.classList.toggle('is-active', i === liveIndex));
         Array.from(els.liveDots.children).forEach((el, i) => el.classList.toggle('is-active', i === liveIndex));
+        if (restart) startLive();
     }
 
     function startLive() {
         stopLive();
         if (slides.length < 2) return;
-        liveTimer = window.setInterval(() => showLive(liveIndex + 1), 5000);
+        liveTimer = window.setInterval(() => showLive(liveIndex + 1, false), autoplayMs());
     }
 
     function stopLive() {
@@ -258,43 +282,6 @@
             clearInterval(liveTimer);
             liveTimer = null;
         }
-    }
-
-    function renderFilmstrip() {
-        els.filmstrip.innerHTML = '';
-        if (!slides.length) {
-            const empty = document.createElement('li');
-            empty.className = 'adm-carousel__filmstrip-empty';
-            empty.textContent = 'Nenhum slide para editar.';
-            els.filmstrip.appendChild(empty);
-            return;
-        }
-
-        slides.forEach((slide, index) => {
-            const li = document.createElement('li');
-            li.className = 'adm-carousel__film-item';
-            li.draggable = true;
-            li.dataset.photoId = String(slide.photo_id);
-            li.innerHTML =
-                '<button type="button" class="adm-carousel__drag" title="Reordenar" aria-label="Reordenar"><i class="bi bi-grip-vertical"></i></button>' +
-                '<button type="button" class="adm-carousel__film-thumb" data-frame-photo title="Reenquadrar"><img alt=""></button>' +
-                '<div class="adm-carousel__film-meta"><strong></strong><span></span></div>' +
-                '<button type="button" class="btn btn-secondary btn-sm" data-frame-photo title="Reenquadrar"><i class="bi bi-crop"></i></button>' +
-                '<button type="button" class="btn btn-danger btn-sm" data-remove-photo title="Remover"><i class="bi bi-trash"></i></button>';
-
-            const img = li.querySelector('img');
-            img.src = slide.thumbUrl || slide.imageUrl || '';
-            img.style.cssText = cropStyle(slide);
-            li.querySelector('.adm-carousel__film-meta strong').textContent = slide.eventoTitle || slide.album_title || 'Foto';
-            li.querySelector('.adm-carousel__film-meta span').textContent = (index + 1) + ' · ' + (slide.filename || 'imagem');
-
-            li.querySelectorAll('[data-frame-photo]').forEach((btn) => {
-                btn.addEventListener('click', () => openFrameModal(slide));
-            });
-            li.querySelector('[data-remove-photo]').addEventListener('click', () => removePhoto(slide.photo_id));
-
-            els.filmstrip.appendChild(li);
-        });
     }
 
     async function saveSettings() {
@@ -308,7 +295,9 @@
             });
             applySettingsToForm(data.settings || payload);
             setSlides(data.slides || []);
-            els.settingsStatus.textContent = 'Configuração salva';
+            setSettingsEditing(false);
+            settingsSnapshot = null;
+            els.settingsStatus.textContent = '';
             toast(data.message || 'Configuração salva.');
         } catch (err) {
             els.settingsStatus.textContent = err.message;
@@ -320,23 +309,7 @@
         try {
             const data = await request(urls.preview, { method: 'GET', headers: headers(false) });
             if (data.settings) applySettingsToForm(data.settings);
-            setSlides(data.slides || []);
-        } catch (err) {
-            toast(err.message, 'error');
-        }
-    }
-
-    async function materialize() {
-        if (!confirm('Transformar a montagem atual em carrossel personalizado? Você poderá editar ordem e fotos livremente.')) return;
-        try {
-            const data = await request(urls.materialize, {
-                method: 'POST',
-                headers: headers(true),
-                body: JSON.stringify({}),
-            });
-            applySettingsToForm(data.settings || settings);
-            setSlides(data.slides || []);
-            toast(data.message || 'Carrossel personalizado.');
+            setSlides(data.slides || [], true);
         } catch (err) {
             toast(err.message, 'error');
         }
@@ -344,34 +317,36 @@
 
     async function removePhoto(photoId) {
         if (!confirm('Remover esta foto do carrossel?')) return;
+        const stayNear = liveIndex;
         try {
             const data = await request(urlFor(urls.destroyPhotoTpl, photoId), {
                 method: 'DELETE',
                 headers: headers(false),
             });
             if (data.settings) applySettingsToForm(data.settings);
-            setSlides(data.slides || []);
+            slides = data.slides || [];
+            const nextIndex = Math.min(stayNear, Math.max(0, slides.length - 1));
+            const prefer = slides[nextIndex] ? slides[nextIndex].photo_id : null;
+            renderAll(prefer);
             toast(data.message || 'Foto removida.');
         } catch (err) {
             toast(err.message, 'error');
         }
     }
 
-    async function persistOrder() {
-        const order = Array.from(els.filmstrip.querySelectorAll('.adm-carousel__film-item'))
-            .map((el) => Number(el.dataset.photoId));
-        if (!order.length) return;
-        const data = await request(urls.reorder, {
-            method: 'PUT',
-            headers: headers(true),
-            body: JSON.stringify({ order }),
-        });
-        if (data.settings) applySettingsToForm(data.settings);
-        setSlides(data.slides || slides);
+    function openDialog(dialog) {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', 'open');
+    }
+
+    function closeDialog(dialog) {
+        if (typeof dialog.close === 'function') dialog.close();
+        else dialog.removeAttribute('open');
     }
 
     function openFrameModal(slide, options) {
         options = options || {};
+        stopLive();
         frameDraft = {
             photo_id: slide.photo_id,
             position_x: Number(slide.position_x ?? 50),
@@ -391,17 +366,15 @@
         els.viewportImg.onload = applyViewportTransform;
         els.viewportImg.src = frameDraft.imageUrl;
         applyViewportTransform();
-
-        if (typeof els.frameModal.showModal === 'function') els.frameModal.showModal();
-        else els.frameModal.setAttribute('open', 'open');
+        openDialog(els.frameModal);
         els.viewport.focus({ preventScroll: true });
     }
 
     function closeFrameModal() {
-        if (typeof els.frameModal.close === 'function') els.frameModal.close();
-        else els.frameModal.removeAttribute('open');
+        closeDialog(els.frameModal);
         frameDraft = null;
         panState = null;
+        startLive();
     }
 
     function applyViewportTransform() {
@@ -420,8 +393,9 @@
         els.modalZoomValue.textContent = z.toFixed(2) + '×';
     }
 
-    async function saveFrame(closeAfter) {
+    async function saveFrame() {
         if (!frameDraft) return;
+        const photoId = frameDraft.photo_id;
         els.frameStatus.textContent = 'Salvando…';
         try {
             let data;
@@ -436,7 +410,6 @@
                         zoom: frameDraft.zoom,
                     }),
                 });
-                frameDraft.isNew = false;
             } else {
                 data = await request(urls.frame, {
                     method: 'PUT',
@@ -451,60 +424,229 @@
             }
 
             if (data.settings) applySettingsToForm(data.settings);
-            if (data.slides) setSlides(data.slides);
-            else await refreshPreview();
-            els.frameStatus.textContent = 'Enquadramento salvo';
+            setSlides(data.slides || [], false);
+            // Mantém no card editado.
+            const idx = slides.findIndex((s) => Number(s.photo_id) === Number(photoId));
+            if (idx >= 0) showLive(idx, true);
+            else renderAll(photoId);
+
+            closeDialog(els.frameModal);
+            frameDraft = null;
+            panState = null;
             toast(data.message || 'Enquadramento salvo.');
-            if (closeAfter) closeFrameModal();
         } catch (err) {
             els.frameStatus.textContent = err.message;
             toast(err.message, 'error');
         }
     }
 
-    // ---- Events: settings ----
-    root.querySelectorAll('[data-mode]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            settings.mode = btn.getAttribute('data-mode');
-            syncSettingsFormVisibility();
-        });
-    });
-    els.albumSource.addEventListener('change', syncSettingsFormVisibility);
-    els.photoStrategy.addEventListener('change', syncSettingsFormVisibility);
-    document.getElementById('admCarouselSaveSettings').addEventListener('click', saveSettings);
-    document.getElementById('admCarouselRefreshPreview').addEventListener('click', refreshPreview);
-    els.materializeBtn.addEventListener('click', materialize);
+    // ---- Settings sselect ----
+    function closeSettingsSelect(wrap) {
+        wrap.classList.remove('is-open');
+        const input = wrap.querySelector('.adm-sselect__input');
+        const panel = wrap.querySelector('.adm-sselect__panel');
+        if (input) input.setAttribute('aria-expanded', 'false');
+        if (panel) panel.hidden = true;
+        renderSettingsSelectValue(wrap);
+    }
 
-    // ---- Live nav ----
-    els.livePrev.addEventListener('click', () => { showLive(liveIndex - 1); startLive(); });
-    els.liveNext.addEventListener('click', () => { showLive(liveIndex + 1); startLive(); });
+    function closeAllSettingsSelects(except) {
+        root.querySelectorAll('[data-settings-sselect]').forEach((wrap) => {
+            if (wrap !== except) closeSettingsSelect(wrap);
+        });
+    }
+
+    function renderSettingsSelectValue(wrap) {
+        const input = wrap.querySelector('.adm-sselect__input');
+        const select = document.getElementById(wrap.getAttribute('data-select-id'));
+        if (!input || !select || wrap.classList.contains('is-open')) return;
+        const option = select.options[select.selectedIndex];
+        input.value = option ? option.textContent : '';
+    }
+
+    function buildSettingsSelectOptions(wrap) {
+        const select = document.getElementById(wrap.getAttribute('data-select-id'));
+        const menu = wrap.querySelector('.adm-sselect__menu');
+        if (!select || !menu) return;
+        const current = String(select.value || '');
+        menu.innerHTML = '';
+        Array.prototype.forEach.call(select.options, (option) => {
+            const li = document.createElement('li');
+            li.setAttribute('role', 'presentation');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'adm-sselect__option' + (String(option.value) === current ? ' is-selected' : '');
+            btn.setAttribute('role', 'option');
+            btn.innerHTML = '<span class="adm-sselect__option-title"></span>';
+            btn.querySelector('.adm-sselect__option-title').textContent = option.textContent;
+            btn.addEventListener('mousedown', (e) => e.preventDefault());
+            btn.addEventListener('click', () => {
+                select.value = option.value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                closeSettingsSelect(wrap);
+            });
+            li.appendChild(btn);
+            menu.appendChild(li);
+        });
+    }
+
+    function openSettingsSelect(wrap) {
+        if (!editingSettings || wrap.classList.contains('is-disabled')) return;
+        closeAllSettingsSelects(wrap);
+        buildSettingsSelectOptions(wrap);
+        wrap.classList.add('is-open');
+        const input = wrap.querySelector('.adm-sselect__input');
+        const panel = wrap.querySelector('.adm-sselect__panel');
+        if (input) {
+            input.setAttribute('aria-expanded', 'true');
+            input.value = '';
+            input.focus();
+        }
+        if (panel) panel.hidden = false;
+    }
+
+    function initSettingsSelects() {
+        root.querySelectorAll('[data-settings-sselect]').forEach((wrap) => {
+            const input = wrap.querySelector('.adm-sselect__input');
+            const toggle = wrap.querySelector('.adm-sselect__toggle');
+            renderSettingsSelectValue(wrap);
+            input.addEventListener('click', () => openSettingsSelect(wrap));
+            input.addEventListener('focus', () => {
+                if (editingSettings) openSettingsSelect(wrap);
+            });
+            toggle.addEventListener('mousedown', (e) => e.preventDefault());
+            toggle.addEventListener('click', () => {
+                if (wrap.classList.contains('is-open')) closeSettingsSelect(wrap);
+                else openSettingsSelect(wrap);
+            });
+        });
+        document.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('[data-settings-sselect]')) return;
+            closeAllSettingsSelects();
+        }, true);
+    }
+
+    // ---- Add modal ----
+    function openAddModal() {
+        addAlbumId = null;
+        addPage = 1;
+        els.addHint.textContent = 'Escolha um álbum.';
+        els.addPhotosWrap.hidden = true;
+        els.addAlbums.hidden = false;
+        renderAddAlbums();
+        openDialog(els.addModal);
+    }
+
+    function closeAddModal() {
+        closeDialog(els.addModal);
+    }
+
+    function renderAddAlbums() {
+        els.addAlbums.innerHTML = '';
+        if (!albums.length) {
+            els.addAlbums.innerHTML = '<div class="adm-carousel__empty">Nenhum álbum disponível.</div>';
+            return;
+        }
+        albums.forEach((album) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'adm-carousel-add-card';
+            btn.innerHTML =
+                '<span class="adm-carousel-add-card__thumb">' +
+                (album.thumb_url ? '<img src="' + album.thumb_url + '" alt="" loading="lazy">' : '<i class="bi bi-images"></i>') +
+                '</span>' +
+                '<span class="adm-carousel-add-card__meta"><strong></strong><small></small></span>';
+            btn.querySelector('strong').textContent = album.title;
+            btn.querySelector('small').textContent =
+                (album.date || 'Sem data') + ' · ' + album.photos_count + ' foto' + (album.photos_count === 1 ? '' : 's');
+            btn.addEventListener('click', () => openAddAlbumPhotos(album.id, album.title, 1));
+            els.addAlbums.appendChild(btn);
+        });
+    }
+
+    async function openAddAlbumPhotos(albumId, title, page) {
+        addAlbumId = albumId;
+        addPage = page || 1;
+        els.addHint.textContent = title || 'Fotos do álbum';
+        els.addAlbums.hidden = true;
+        els.addPhotosWrap.hidden = false;
+        els.addPhotos.innerHTML = '<div class="adm-carousel__empty">Carregando…</div>';
+        els.addPager.hidden = true;
+
+        try {
+            const data = await request(
+                urlFor(urls.albumPhotosTpl, albumId) + '?page=' + addPage + '&per_page=24',
+                { method: 'GET', headers: headers(false) }
+            );
+            const photos = data.photos || [];
+            const pagination = data.pagination || {};
+            addLastPage = Number(pagination.last_page || 1);
+            els.addPhotos.innerHTML = '';
+
+            if (!photos.length) {
+                els.addPhotos.innerHTML = '<div class="adm-carousel__empty">Este álbum não tem fotos.</div>';
+                return;
+            }
+
+            const selected = new Set(slides.map((s) => Number(s.photo_id)));
+            photos.forEach((photo) => {
+                const already = photo.selected || selected.has(photo.id);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'adm-carousel-add-card adm-carousel-add-card--photo' + (already ? ' is-selected' : '');
+                btn.disabled = already;
+                btn.innerHTML =
+                    '<span class="adm-carousel-add-card__thumb"><img src="' + (photo.thumb_url || '') + '" alt="" loading="lazy"></span>' +
+                    (already ? '<span class="adm-carousel-add-card__badge">No carrossel</span>' : '');
+                if (!already) {
+                    btn.addEventListener('click', () => {
+                        closeAddModal();
+                        openFrameModal({
+                            photo_id: photo.id,
+                            imageUrl: photo.image_url,
+                            position_x: 50,
+                            position_y: 50,
+                            zoom: 1,
+                            eventoTitle: (data.album && data.album.title) || 'Nova foto',
+                        }, { isNew: true });
+                    });
+                }
+                els.addPhotos.appendChild(btn);
+            });
+
+            if (addLastPage > 1) {
+                els.addPager.hidden = false;
+                els.addPageLabel.textContent = 'Página ' + (pagination.page || addPage) + ' de ' + addLastPage;
+                document.getElementById('admCarouselAddPrevPage').disabled = addPage <= 1;
+                document.getElementById('admCarouselAddNextPage').disabled = addPage >= addLastPage;
+            }
+        } catch (err) {
+            els.addPhotos.innerHTML = '<div class="adm-carousel__empty">' + err.message + '</div>';
+        }
+    }
+
+    // ---- Events ----
+    els.editBtn.addEventListener('click', () => {
+        settingsSnapshot = JSON.parse(JSON.stringify(settings));
+        setSettingsEditing(true);
+        els.settingsStatus.textContent = '';
+    });
+    els.cancelBtn.addEventListener('click', () => {
+        if (settingsSnapshot) applySettingsToForm(settingsSnapshot);
+        setSettingsEditing(false);
+        els.settingsStatus.textContent = '';
+    });
+    els.saveBtn.addEventListener('click', saveSettings);
+    els.albumSource.addEventListener('change', syncConditionalFields);
+    els.photoStrategy.addEventListener('change', syncConditionalFields);
+    document.getElementById('admCarouselRefreshPreview').addEventListener('click', refreshPreview);
+    document.getElementById('admCarouselOpenAdd').addEventListener('click', openAddModal);
+
+    els.livePrev.addEventListener('click', () => showLive(liveIndex - 1, true));
+    els.liveNext.addEventListener('click', () => showLive(liveIndex + 1, true));
     els.live.addEventListener('mouseenter', stopLive);
     els.live.addEventListener('mouseleave', startLive);
 
-    // ---- Filmstrip reorder ----
-    els.filmstrip.addEventListener('dragstart', (event) => {
-        const item = event.target.closest('.adm-carousel__film-item');
-        if (!item) return;
-        dragItem = item;
-        item.classList.add('is-dragging');
-        event.dataTransfer.effectAllowed = 'move';
-        try { event.dataTransfer.setData('text/plain', item.dataset.photoId); } catch (_) {}
-    });
-    els.filmstrip.addEventListener('dragend', async () => {
-        if (dragItem) dragItem.classList.remove('is-dragging');
-        dragItem = null;
-        try { await persistOrder(); } catch (err) { toast(err.message, 'error'); }
-    });
-    els.filmstrip.addEventListener('dragover', (event) => {
-        event.preventDefault();
-        const over = event.target.closest('.adm-carousel__film-item');
-        if (!dragItem || !over || over === dragItem) return;
-        const rect = over.getBoundingClientRect();
-        const before = event.clientX < rect.left + rect.width / 2;
-        els.filmstrip.insertBefore(dragItem, before ? over : over.nextSibling);
-    });
-
-    // ---- Frame modal interactions (fixed viewport, move image + zoom) ----
     els.viewport.addEventListener('pointerdown', (event) => {
         if (!frameDraft || event.button !== 0) return;
         event.preventDefault();
@@ -532,15 +674,14 @@
         if (!panState) return;
         els.viewport.classList.remove('is-panning');
         panState = null;
-        els.frameStatus.textContent = 'Solte em Salvar para confirmar';
+        els.frameStatus.textContent = 'Salve para confirmar';
     }
     els.viewport.addEventListener('pointerup', endPan);
     els.viewport.addEventListener('pointercancel', endPan);
     els.viewport.addEventListener('wheel', (event) => {
         if (!frameDraft) return;
         event.preventDefault();
-        const delta = event.deltaY > 0 ? -0.08 : 0.08;
-        frameDraft.zoom = clamp(frameDraft.zoom + delta, minZoom, maxZoom);
+        frameDraft.zoom = clamp(frameDraft.zoom + (event.deltaY > 0 ? -0.08 : 0.08), minZoom, maxZoom);
         applyViewportTransform();
     }, { passive: false });
     els.modalZoom.addEventListener('input', () => {
@@ -548,195 +689,27 @@
         frameDraft.zoom = Number(els.modalZoom.value || 1);
         applyViewportTransform();
     });
-    document.getElementById('admCarouselFrameSave').addEventListener('click', () => saveFrame(true));
-    els.frameModal.querySelectorAll('[data-close-frame]').forEach((btn) => {
-        btn.addEventListener('click', closeFrameModal);
+    document.getElementById('admCarouselFrameSave').addEventListener('click', saveFrame);
+    els.frameModal.querySelectorAll('[data-close-frame]').forEach((btn) => btn.addEventListener('click', closeFrameModal));
+    els.frameModal.addEventListener('click', (event) => { if (event.target === els.frameModal) closeFrameModal(); });
+
+    els.addModal.querySelectorAll('[data-close-add]').forEach((btn) => btn.addEventListener('click', closeAddModal));
+    els.addModal.addEventListener('click', (event) => { if (event.target === els.addModal) closeAddModal(); });
+    document.getElementById('admCarouselAddBack').addEventListener('click', () => {
+        addAlbumId = null;
+        els.addHint.textContent = 'Escolha um álbum.';
+        els.addPhotosWrap.hidden = true;
+        els.addAlbums.hidden = false;
     });
-    els.frameModal.addEventListener('click', (event) => {
-        if (event.target === els.frameModal) closeFrameModal();
+    document.getElementById('admCarouselAddPrevPage').addEventListener('click', () => {
+        if (addAlbumId && addPage > 1) openAddAlbumPhotos(addAlbumId, els.addHint.textContent, addPage - 1);
     });
-
-    // ---- Album sselect + photos ----
-    const sselect = root.querySelector('[data-carousel-sselect]');
-
-    function normalizeSearch(value) {
-        return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-    }
-
-    function renderSelectValue() {
-        const input = sselect.querySelector('.adm-sselect__input');
-        if (!input || sselect.classList.contains('is-open')) return;
-        const option = els.albumSelect.options[els.albumSelect.selectedIndex];
-        input.value = option && option.value ? option.textContent : '';
-    }
-
-    function closeSelect() {
-        sselect.classList.remove('is-open');
-        const input = sselect.querySelector('.adm-sselect__input');
-        const panel = sselect.querySelector('.adm-sselect__panel');
-        if (input) input.setAttribute('aria-expanded', 'false');
-        if (panel) panel.hidden = true;
-        sselect.querySelectorAll('.adm-sselect__option.is-active').forEach((opt) => opt.classList.remove('is-active'));
-        renderSelectValue();
-    }
-
-    function filterSelect() {
-        const input = sselect.querySelector('.adm-sselect__input');
-        const empty = sselect.querySelector('.adm-sselect__empty');
-        const query = normalizeSearch(input ? input.value : '');
-        let visible = 0;
-        let firstVisible = null;
-        let selected = null;
-        sselect.querySelectorAll('.adm-sselect__option').forEach((option) => {
-            const haystack = normalizeSearch(option.getAttribute('data-search') || option.textContent);
-            const match = query === '' || haystack.indexOf(query) !== -1;
-            option.hidden = !match;
-            option.classList.toggle('is-active', false);
-            if (!match) return;
-            visible += 1;
-            if (!firstVisible) firstVisible = option;
-            if (option.classList.contains('is-selected')) selected = option;
-        });
-        if (empty) empty.hidden = visible > 0;
-        if (query === '' && selected) selected.classList.add('is-active');
-        else if (firstVisible) firstVisible.classList.add('is-active');
-    }
-
-    function buildSelectOptions() {
-        const menu = sselect.querySelector('.adm-sselect__menu');
-        const currentValue = String(els.albumSelect.value || '');
-        menu.innerHTML = '';
-        Array.prototype.forEach.call(els.albumSelect.options, (option) => {
-            if (!option.value) return;
-            const li = document.createElement('li');
-            li.setAttribute('role', 'presentation');
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'adm-sselect__option' + (String(option.value) === currentValue ? ' is-selected' : '');
-            btn.setAttribute('role', 'option');
-            btn.setAttribute('data-value', option.value);
-            btn.setAttribute('data-search', option.getAttribute('data-search') || option.textContent);
-            btn.setAttribute('aria-selected', String(option.value) === currentValue ? 'true' : 'false');
-            const title = document.createElement('span');
-            title.className = 'adm-sselect__option-title';
-            title.textContent = option.textContent;
-            btn.appendChild(title);
-            const tags = document.createElement('span');
-            tags.className = 'adm-sselect__tags';
-            ['data-date', 'data-photos'].forEach((attr) => {
-                const value = option.getAttribute(attr);
-                if (!value) return;
-                const tag = document.createElement('span');
-                tag.className = 'adm-sselect__tag';
-                tag.textContent = value;
-                tags.appendChild(tag);
-            });
-            if (tags.childNodes.length) btn.appendChild(tags);
-            btn.addEventListener('mousedown', (e) => e.preventDefault());
-            btn.addEventListener('click', () => {
-                els.albumSelect.value = option.value;
-                closeSelect();
-                els.albumSelect.dispatchEvent(new Event('change', { bubbles: true }));
-            });
-            li.appendChild(btn);
-            menu.appendChild(li);
-        });
-        if (!sselect.classList.contains('is-open')) renderSelectValue();
-        else filterSelect();
-    }
-
-    function openSelect(options) {
-        options = options || {};
-        buildSelectOptions();
-        sselect.classList.add('is-open');
-        const input = sselect.querySelector('.adm-sselect__input');
-        const panel = sselect.querySelector('.adm-sselect__panel');
-        if (input) input.setAttribute('aria-expanded', 'true');
-        if (panel) panel.hidden = false;
-        if (input) {
-            if (options.clear !== false) input.value = '';
-            filterSelect();
-            if (options.focus !== false) requestAnimationFrame(() => input.focus());
-        }
-    }
-
-    (function initSelect() {
-        const input = sselect.querySelector('.adm-sselect__input');
-        const toggle = sselect.querySelector('.adm-sselect__toggle');
-        buildSelectOptions();
-        input.addEventListener('click', () => { if (!sselect.classList.contains('is-open')) openSelect({ focus: false }); });
-        input.addEventListener('input', () => {
-            if (!sselect.classList.contains('is-open')) openSelect({ focus: false, clear: false });
-            else filterSelect();
-        });
-        toggle.addEventListener('mousedown', (e) => e.preventDefault());
-        toggle.addEventListener('click', () => {
-            if (sselect.classList.contains('is-open')) closeSelect();
-            else openSelect();
-        });
-        document.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('[data-carousel-sselect]')) return;
-            closeSelect();
-        }, true);
-    })();
-
-    els.albumSelect.addEventListener('change', async () => {
-        const albumId = els.albumSelect.value;
-        els.photosEl.innerHTML = '';
-        if (!albumId) {
-            els.photosEl.hidden = true;
-            els.photosEmpty.hidden = false;
-            els.photosEmpty.textContent = 'Selecione um álbum para ver as fotos.';
-            return;
-        }
-        els.photosEmpty.hidden = false;
-        els.photosEmpty.textContent = 'Carregando fotos…';
-        els.photosEl.hidden = true;
-        try {
-            const data = await request(urlFor(urls.albumPhotosTpl, albumId), {
-                method: 'GET',
-                headers: headers(false),
-            });
-            const photos = data.photos || [];
-            if (!photos.length) {
-                els.photosEmpty.textContent = 'Este álbum não tem fotos.';
-                return;
-            }
-            els.photosEmpty.hidden = true;
-            els.photosEl.hidden = false;
-            const selected = new Set(slides.map((s) => Number(s.photo_id)));
-            photos.forEach((photo) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                const already = photo.selected || selected.has(photo.id);
-                btn.className = 'adm-carousel__photo' + (already ? ' is-selected' : '');
-                btn.dataset.photoId = photo.id;
-                btn.dataset.imageUrl = photo.image_url || '';
-                btn.disabled = already;
-                btn.title = photo.filename || 'Adicionar';
-                btn.innerHTML =
-                    '<img src="' + (photo.thumb_url || '') + '" alt="" loading="lazy" decoding="async">' +
-                    '<span class="adm-carousel__photo-badge"' + (already ? '' : ' hidden') + '>No carrossel</span>';
-                els.photosEl.appendChild(btn);
-            });
-        } catch (err) {
-            els.photosEmpty.textContent = err.message;
-        }
+    document.getElementById('admCarouselAddNextPage').addEventListener('click', () => {
+        if (addAlbumId && addPage < addLastPage) openAddAlbumPhotos(addAlbumId, els.addHint.textContent, addPage + 1);
     });
 
-    els.photosEl.addEventListener('click', (event) => {
-        const btn = event.target.closest('.adm-carousel__photo');
-        if (!btn || btn.disabled) return;
-        openFrameModal({
-            photo_id: Number(btn.dataset.photoId),
-            imageUrl: btn.dataset.imageUrl,
-            position_x: 50,
-            position_y: 50,
-            zoom: 1,
-            eventoTitle: 'Nova foto do carrossel',
-        }, { isNew: true });
-    });
-
+    initSettingsSelects();
     applySettingsToForm(settings);
+    setSettingsEditing(false);
     setSlides(slides);
 })();

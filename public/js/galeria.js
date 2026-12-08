@@ -66,7 +66,7 @@ function initGaleriaCarrossel() {
     const nextBtn = document.getElementById('galeriaCarrosselNext');
     if (slides.length === 0) return;
 
-    const AUTOPLAY_MS = 5000;
+    const AUTOPLAY_MS = Math.max(1000, Number(root.dataset.autoplayMs || 5000) || 5000);
     let current = 0;
     let timer = null;
 

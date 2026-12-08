@@ -28,15 +28,26 @@ class GalleryCarouselController extends Controller
         $slides = $this->builder->preview($settings);
 
         $albums = GalleryAlbum::query()
+            ->with(['coverPhoto'])
             ->withCount('photos')
             ->orderByDesc('event_date')
             ->orderByDesc('id')
-            ->get(['id', 'title', 'event_date', 'slug', 'is_published']);
+            ->get();
+
+        $albumsPayload = $albums->map(fn (GalleryAlbum $album) => [
+            'id' => $album->id,
+            'title' => $album->title,
+            'date' => $album->event_date?->format('d/m/Y'),
+            'photos_count' => (int) $album->photos_count,
+            'is_published' => (bool) $album->is_published,
+            'thumb_url' => $album->coverThumbUrl(),
+        ])->values();
 
         return view('admin.galeria.carousel', [
             'settings' => $settings->toAdminArray(),
             'slides' => $slides,
             'albums' => $albums,
+            'albumsPayload' => $albumsPayload,
             'frameAspect' => GalleryCarouselSlide::FRAME_ASPECT,
             'minZoom' => GalleryCarouselSlide::MIN_ZOOM,
             'maxZoom' => GalleryCarouselSlide::MAX_ZOOM,
@@ -48,7 +59,6 @@ class GalleryCarouselController extends Controller
         $this->authorizeCarousel($request);
 
         $data = $request->validate([
-            'mode' => ['required', Rule::in([GalleryCarouselSetting::MODE_AUTO, GalleryCarouselSetting::MODE_MANUAL])],
             'album_source' => ['required', Rule::in([
                 GalleryCarouselSetting::ALBUM_SOURCE_RECENT,
                 GalleryCarouselSetting::ALBUM_SOURCE_SELECTED,
@@ -63,18 +73,14 @@ class GalleryCarouselController extends Controller
             'photos_per_album' => ['required', 'integer', 'min:1', 'max:50'],
             'target_count' => ['required', 'integer', 'min:0', 'max:500'],
             'reshuffle_on_view' => ['sometimes', 'boolean'],
+            'slide_duration_sec' => ['required', 'integer', 'min:1', 'max:60'],
         ]);
 
         $settings = GalleryCarouselSetting::current();
 
-        // Ao mudar de automático para personalizado, materializa o snapshot atual.
-        if ($data['mode'] === GalleryCarouselSetting::MODE_MANUAL && $settings->isAuto()) {
-            $this->builder->materializeAsManual($settings);
-            $settings = $settings->fresh();
-        }
-
+        // Salvar a configuração do algoritmo sempre volta ao modo automático.
         $settings->fill([
-            'mode' => $data['mode'],
+            'mode' => GalleryCarouselSetting::MODE_AUTO,
             'album_source' => $data['album_source'],
             'album_limit' => $data['album_limit'],
             'selected_album_ids' => array_values(array_unique(array_map('intval', $data['selected_album_ids'] ?? []))),
@@ -82,6 +88,7 @@ class GalleryCarouselController extends Controller
             'photos_per_album' => $data['photos_per_album'],
             'target_count' => $data['target_count'],
             'reshuffle_on_view' => $request->boolean('reshuffle_on_view'),
+            'slide_duration_ms' => ((int) $data['slide_duration_sec']) * 1000,
         ]);
         $settings->save();
 
@@ -143,10 +150,15 @@ class GalleryCarouselController extends Controller
         $previewIds = collect($this->builder->preview($settings))->pluck('photo_id')->all();
         $activeIds = $settings->isManual() ? $selectedIds : $previewIds;
 
-        $photos = $album->photos()
+        $perPage = max(12, min(48, (int) $request->integer('per_page', 24)));
+        $page = max(1, (int) $request->integer('page', 1));
+
+        $paginator = $album->photos()
             ->orderBy('sort_order')
             ->orderBy('id')
-            ->get()
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $photos = collect($paginator->items())
             ->map(fn (GalleryPhoto $photo) => [
                 'id' => $photo->id,
                 'thumb_url' => $photo->thumbUrl(),
@@ -162,6 +174,12 @@ class GalleryCarouselController extends Controller
                 'title' => $album->title,
             ],
             'photos' => $photos,
+            'pagination' => [
+                'page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ],
         ]);
     }
 
