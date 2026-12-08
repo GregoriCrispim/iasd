@@ -266,38 +266,42 @@
                             <label for="galTransferNewTitle">Título do novo álbum <span class="req">*</span></label>
                             <input type="text" id="galTransferNewTitle" name="new_album_title" class="input" maxlength="255" placeholder="Ex.: Ensaio do coral">
                         </div>
+
                         <div class="form-row">
                             <div class="field">
                                 <label for="galTransferNewDate">Data do evento</label>
                                 <input type="date" id="galTransferNewDate" name="new_album_event_date" class="input" value="{{ now()->format('Y-m-d') }}">
                             </div>
                             <div class="field" id="galTransferPublishField">
-                                <label>Publicação</label>
+                                <label for="galTransferNewPublished">Publicação</label>
                                 <div class="adm-album-publish" id="galTransferPublishRow">
                                     <div>
                                         <strong>Visível no site</strong>
                                     </div>
                                     <input type="hidden" name="new_album_is_published" value="0">
-                                    <label class="switch">
+                                    <label class="switch" title="Visível no site">
                                         <input type="checkbox" id="galTransferNewPublished" name="new_album_is_published" value="1">
                                         <span class="slider"></span>
                                     </label>
                                 </div>
                             </div>
                         </div>
+
                         <div class="field">
+                            <label for="galTransferNewPrivate">Privacidade</label>
                             <div class="adm-album-publish">
                                 <div>
                                     <strong>Álbum privado</strong>
                                     <span>Link + senha · não aparece na galeria</span>
                                 </div>
                                 <input type="hidden" name="new_album_is_private" value="0">
-                                <label class="switch">
+                                <label class="switch" title="Álbum privado">
                                     <input type="checkbox" id="galTransferNewPrivate" name="new_album_is_private" value="1">
                                     <span class="slider"></span>
                                 </label>
                             </div>
                         </div>
+
                         <div class="field" id="galTransferNewPrivatePasswordWrap" hidden>
                             <label for="galTransferNewPassword">Senha <span class="req">*</span></label>
                             <input type="password" id="galTransferNewPassword" name="new_album_private_password" class="input" minlength="4" maxlength="100" autocomplete="new-password" placeholder="Mínimo 4 caracteres">
@@ -508,6 +512,26 @@
             }
         }
         if (albumGrid) albumGrid.classList.toggle('is-selecting', selectMode);
+        syncUploadLock();
+    }
+
+    function syncUploadLock() {
+        var locked = !!selectMode;
+        var blocked = locked || uploading;
+        var hasPending = queue.some(function (q) { return q.status === 'pending'; });
+        root.classList.toggle('is-selection-locked', locked);
+        if (dropzone) {
+            dropzone.classList.toggle('is-disabled', blocked);
+            dropzone.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+            if (blocked) dropzone.removeAttribute('tabindex');
+            else dropzone.setAttribute('tabindex', '0');
+        }
+        if (pickFiles) pickFiles.disabled = blocked;
+        if (pickFolder) pickFolder.disabled = blocked;
+        if (fileInput) fileInput.disabled = blocked;
+        if (folderInput) folderInput.disabled = blocked;
+        if (submitBtn) submitBtn.disabled = blocked || !hasPending;
+        if (clearBtn) clearBtn.disabled = blocked || !queue.length;
     }
 
     function setPhotoSelected(card, photoId, on) {
@@ -701,9 +725,8 @@
         queueCount.textContent = n === 0
             ? '0 imagens na fila'
             : (n === 1 ? '1 imagem na fila' : n + ' imagens na fila');
-        clearBtn.disabled = n === 0 || uploading;
-        submitBtn.disabled = n === 0 || uploading;
         submitLabel.textContent = uploading ? 'Enviando…' : 'Enviar';
+        syncUploadLock();
 
         queueList.innerHTML = '';
         var maxShow = 40;
@@ -743,7 +766,7 @@
     }
 
     function addFiles(fileList, sourceLabel) {
-        if (uploading) return;
+        if (uploading || selectMode) return;
         var added = 0;
         var skipped = 0;
         var tooBig = 0;
@@ -757,7 +780,6 @@
             }
             if (file.size > MAX_BYTES) {
                 tooBig++;
-                appendLog('Ignorado (maior que 15 MB): ' + file.name + ' — ' + formatBytes(file.size), 'warn');
                 return;
             }
             var key = fileKey(file);
@@ -767,26 +789,14 @@
             added++;
         });
 
-        if (added || skipped || tooBig) {
-            logPanel.hidden = false;
-            var parts = [];
-            var origem = sourceLabel === 'Pasta'
-                ? 'Da pasta'
-                : (sourceLabel === 'Arrastar e soltar' ? 'Pelo arrastar e soltar' : 'Da seleção');
-
-            if (added > 0) {
-                parts.push(origem + ', ' + countPhrase(added, 'imagem entrou', 'imagens entraram') + ' na fila');
-            } else {
-                parts.push(origem + ', nenhuma imagem válida foi encontrada');
-            }
-            if (skipped > 0) {
-                parts.push(countPhrase(skipped, 'arquivo que não é imagem foi ignorado', 'arquivos que não são imagens foram ignorados'));
-            }
-            if (tooBig > 0) {
-                parts.push(countPhrase(tooBig, 'arquivo passou de 15 MB', 'arquivos passaram de 15 MB'));
-            }
-            appendLog(parts.join('. ') + '.');
+        // Log só aparece quando o envio começa — na seleção, só a fila.
+        if (!added && (skipped || tooBig) && typeof window.admToast === 'function') {
+            var msg = tooBig
+                ? countPhrase(tooBig, 'arquivo passou de 15 MB e foi ignorado', 'arquivos passaram de 15 MB e foram ignorados')
+                : countPhrase(skipped, 'arquivo inválido foi ignorado', 'arquivos inválidos foram ignorados');
+            window.admToast(msg, 'warn');
         }
+
         resetProgress();
         renderQueue();
     }
@@ -896,11 +906,9 @@
     }
 
     async function startUpload() {
-        if (uploading || !queue.length) return;
+        if (uploading || selectMode || !queue.length) return;
         uploading = true;
-        dropzone.classList.add('is-disabled');
-        pickFiles.disabled = true;
-        pickFolder.disabled = true;
+        syncUploadLock();
         logPanel.hidden = false;
         if (!logOpen) {
             logOpen = true;
@@ -947,9 +955,6 @@
         }
 
         uploading = false;
-        pickFiles.disabled = false;
-        pickFolder.disabled = false;
-        dropzone.classList.remove('is-disabled');
         renderQueue();
         submitLabel.textContent = 'Enviar';
 
@@ -978,29 +983,39 @@
     }
 
     dropzone.addEventListener('click', function (e) {
-        if (uploading) return;
+        if (uploading || selectMode) return;
         if (e.target.closest('button, input, label')) return;
         fileInput.click();
     });
     dropzone.addEventListener('keydown', function (e) {
-        if (uploading) return;
+        if (uploading || selectMode) return;
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         fileInput.click();
     });
     pickFiles.addEventListener('click', function (e) {
         e.stopPropagation();
+        if (uploading || selectMode) return;
         fileInput.click();
     });
     pickFolder.addEventListener('click', function (e) {
         e.stopPropagation();
+        if (uploading || selectMode) return;
         folderInput.click();
     });
     fileInput.addEventListener('change', function () {
+        if (selectMode) {
+            fileInput.value = '';
+            return;
+        }
         addFiles(fileInput.files, 'Arquivos');
         fileInput.value = '';
     });
     folderInput.addEventListener('change', function () {
+        if (selectMode) {
+            folderInput.value = '';
+            return;
+        }
         addFiles(folderInput.files, 'Pasta');
         folderInput.value = '';
     });
@@ -1047,7 +1062,7 @@
         dropzone.addEventListener(ev, function (e) {
             e.preventDefault();
             e.stopPropagation();
-            if (!uploading) dropzone.classList.add('is-dragover');
+            if (!uploading && !selectMode) dropzone.classList.add('is-dragover');
         });
     });
     ;['dragleave', 'drop'].forEach(function (ev) {
@@ -1058,7 +1073,7 @@
         });
     });
     dropzone.addEventListener('drop', function (e) {
-        if (uploading) return;
+        if (uploading || selectMode) return;
         collectFromDataTransfer(e.dataTransfer).then(function (files) {
             addFiles(files, 'Arrastar e soltar');
         });
