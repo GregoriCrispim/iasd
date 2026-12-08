@@ -2,6 +2,11 @@
 
 @php
     $activeNav = 'galeria';
+    $carouselBoot = [
+        'settings' => $settings,
+        'slides' => $slides,
+        'albums' => $albumsPayload,
+    ];
 @endphp
 @section('title', 'Carrossel')
 @section('heading', 'Carrossel')
@@ -27,11 +32,7 @@
         data-max-zoom="{{ $maxZoom }}"
         data-csrf="{{ csrf_token() }}"
     >
-        <script type="application/json" id="admCarouselBoot">@json([
-            'settings' => $settings,
-            'slides' => $slides,
-            'albums' => $albumsPayload,
-        ])</script>
+        <script type="application/json" id="admCarouselBoot">@json($carouselBoot)</script>
 
         <section class="card adm-carousel__panel" id="admCarouselSettingsCard">
             <div class="card-body">
@@ -40,9 +41,23 @@
                         <h2 class="adm-carousel__title">Algoritmo</h2>
                         <p class="adm-carousel__hint">Regras usadas para montar o carrossel automaticamente na galeria pública.</p>
                     </div>
-                    <button type="button" class="btn btn-secondary" id="admCarouselEditSettings">
-                        <i class="bi bi-pencil"></i> Editar
-                    </button>
+                    <div class="adm-carousel__panel-head-actions">
+                        <label class="adm-carousel__switch" id="admCarouselReshuffleSwitch" for="cfgReshuffle" hidden>
+                            <input
+                                id="cfgReshuffle"
+                                class="adm-carousel__switch-input"
+                                type="checkbox"
+                                role="switch"
+                                disabled
+                                @checked(!empty($settings['reshuffle_on_view']))
+                            >
+                            <span class="adm-carousel__switch-track" aria-hidden="true"></span>
+                            <span class="adm-carousel__switch-text">Embaralhar a cada visita</span>
+                        </label>
+                        <button type="button" class="btn btn-secondary" id="admCarouselEditSettings">
+                            <i class="bi bi-pencil"></i> Editar
+                        </button>
+                    </div>
                 </div>
 
                 <fieldset id="admCarouselSettingsFields" class="adm-carousel__settings-fieldset" disabled>
@@ -101,13 +116,6 @@
                         <div class="field adm-carousel__field">
                             <label for="cfgSlideDuration">Tempo por foto (s)</label>
                             <input id="cfgSlideDuration" class="input" type="number" min="1" max="60" value="{{ $settings['slide_duration_sec'] ?? 5 }}">
-                        </div>
-
-                        <div class="field adm-carousel__field adm-carousel__field--check">
-                            <label class="adm-carousel__check" for="cfgReshuffle">
-                                <input id="cfgReshuffle" type="checkbox" @checked(!empty($settings['reshuffle_on_view']))>
-                                <span>Embaralhar a cada visita</span>
-                            </label>
                         </div>
                     </div>
 

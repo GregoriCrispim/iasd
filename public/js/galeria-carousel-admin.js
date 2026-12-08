@@ -20,6 +20,7 @@
     let albums = boot.albums || [];
     let settingsSnapshot = null;
     let editingSettings = false;
+    let savingSettings = false;
     let liveIndex = 0;
     let liveTimer = null;
     let frameDraft = null;
@@ -91,7 +92,14 @@
         const res = await fetch(url, options);
         let data = null;
         try { data = await res.json(); } catch (_) {}
-        if (!res.ok) throw new Error((data && data.message) || 'Não foi possível concluir a ação.');
+        if (!res.ok) {
+            let message = (data && data.message) || 'Não foi possível concluir a ação.';
+            if (data && data.errors && typeof data.errors === 'object') {
+                const first = Object.values(data.errors).flat().find(Boolean);
+                if (first) message = String(first);
+            }
+            throw new Error(message);
+        }
         return data || {};
     }
 
@@ -132,6 +140,12 @@
         els.settingsFields.disabled = !editingSettings;
         els.settingsFoot.hidden = !editingSettings;
         els.editBtn.hidden = editingSettings;
+        if (els.reshuffle) els.reshuffle.disabled = !editingSettings;
+        const reshuffleSwitch = document.getElementById('admCarouselReshuffleSwitch');
+        if (reshuffleSwitch) {
+            reshuffleSwitch.hidden = !editingSettings;
+            reshuffleSwitch.classList.toggle('is-disabled', !editingSettings);
+        }
         root.querySelectorAll('[data-settings-sselect]').forEach((el) => {
             el.classList.toggle('is-disabled', !editingSettings);
         });
@@ -140,17 +154,23 @@
 
     function readSettingsFromForm() {
         const selectedIds = Array.from(els.albumGrid.querySelectorAll('input[type="checkbox"]:checked'))
-            .map((input) => Number(input.value));
+            .map((input) => Number(input.value))
+            .filter((id) => Number.isFinite(id) && id > 0);
+
+        const albumLimit = Math.max(1, Math.min(100, parseInt(els.albumLimit.value, 10) || 1));
+        const photosPerAlbum = Math.max(1, Math.min(50, parseInt(els.photosPerAlbum.value, 10) || 1));
+        const targetCount = Math.max(0, Math.min(500, parseInt(els.targetCount.value, 10) || 0));
+        const slideDurationSec = Math.max(1, Math.min(60, parseInt(els.slideDuration.value, 10) || 5));
 
         return {
-            album_source: els.albumSource.value,
-            album_limit: Number(els.albumLimit.value || 1),
+            album_source: els.albumSource.value === 'selected' ? 'selected' : 'recent',
+            album_limit: albumLimit,
             selected_album_ids: selectedIds,
-            photo_strategy: els.photoStrategy.value,
-            photos_per_album: Number(els.photosPerAlbum.value || 1),
-            target_count: Number(els.targetCount.value || 0),
-            reshuffle_on_view: !!els.reshuffle.checked,
-            slide_duration_sec: Number(els.slideDuration.value || 5),
+            photo_strategy: els.photoStrategy.value === 'cover' ? 'cover' : 'random',
+            photos_per_album: photosPerAlbum,
+            target_count: targetCount,
+            reshuffle_on_view: !!(els.reshuffle && els.reshuffle.checked),
+            slide_duration_sec: slideDurationSec,
         };
     }
 
@@ -285,8 +305,15 @@
     }
 
     async function saveSettings() {
+        if (savingSettings) return;
+        savingSettings = true;
         const payload = readSettingsFromForm();
         els.settingsStatus.textContent = 'Salvando…';
+        if (els.saveBtn) {
+            els.saveBtn.disabled = true;
+            els.saveBtn.setAttribute('aria-busy', 'true');
+        }
+        if (els.cancelBtn) els.cancelBtn.disabled = true;
         try {
             const data = await request(urls.settings, {
                 method: 'PUT',
@@ -294,14 +321,21 @@
                 body: JSON.stringify(payload),
             });
             applySettingsToForm(data.settings || payload);
-            setSlides(data.slides || []);
-            setSettingsEditing(false);
             settingsSnapshot = null;
+            setSettingsEditing(false);
+            setSlides(data.slides || []);
             els.settingsStatus.textContent = '';
             toast(data.message || 'Configuração salva.');
         } catch (err) {
             els.settingsStatus.textContent = err.message;
             toast(err.message, 'error');
+        } finally {
+            savingSettings = false;
+            if (els.saveBtn) {
+                els.saveBtn.disabled = false;
+                els.saveBtn.removeAttribute('aria-busy');
+            }
+            if (els.cancelBtn) els.cancelBtn.disabled = false;
         }
     }
 
@@ -467,20 +501,25 @@
     function buildSettingsSelectOptions(wrap) {
         const select = document.getElementById(wrap.getAttribute('data-select-id'));
         const menu = wrap.querySelector('.adm-sselect__menu');
+        const empty = wrap.querySelector('.adm-sselect__empty');
         if (!select || !menu) return;
         const current = String(select.value || '');
         menu.innerHTML = '';
         Array.prototype.forEach.call(select.options, (option) => {
+            if (!option.value && select.options.length > 1) return;
             const li = document.createElement('li');
             li.setAttribute('role', 'presentation');
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'adm-sselect__option' + (String(option.value) === current ? ' is-selected' : '');
+            btn.className = 'adm-sselect__option' + (String(option.value) === current ? ' is-selected is-active' : '');
             btn.setAttribute('role', 'option');
+            btn.setAttribute('aria-selected', String(option.value) === current ? 'true' : 'false');
             btn.innerHTML = '<span class="adm-sselect__option-title"></span>';
             btn.querySelector('.adm-sselect__option-title').textContent = option.textContent;
             btn.addEventListener('mousedown', (e) => e.preventDefault());
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 select.value = option.value;
                 select.dispatchEvent(new Event('change', { bubbles: true }));
                 closeSettingsSelect(wrap);
@@ -488,10 +527,11 @@
             li.appendChild(btn);
             menu.appendChild(li);
         });
+        if (empty) empty.hidden = menu.children.length > 0;
     }
 
     function openSettingsSelect(wrap) {
-        if (!editingSettings || wrap.classList.contains('is-disabled')) return;
+        if (!editingSettings || wrap.classList.contains('is-disabled') || els.settingsFields.disabled) return;
         closeAllSettingsSelects(wrap);
         buildSettingsSelectOptions(wrap);
         wrap.classList.add('is-open');
@@ -499,8 +539,9 @@
         const panel = wrap.querySelector('.adm-sselect__panel');
         if (input) {
             input.setAttribute('aria-expanded', 'true');
-            input.value = '';
-            input.focus();
+            const select = document.getElementById(wrap.getAttribute('data-select-id'));
+            const option = select && select.options[select.selectedIndex];
+            input.value = option ? option.textContent : '';
         }
         if (panel) panel.hidden = false;
     }
@@ -510,15 +551,17 @@
             const input = wrap.querySelector('.adm-sselect__input');
             const toggle = wrap.querySelector('.adm-sselect__toggle');
             renderSettingsSelectValue(wrap);
-            input.addEventListener('click', () => openSettingsSelect(wrap));
-            input.addEventListener('focus', () => {
-                if (editingSettings) openSettingsSelect(wrap);
-            });
-            toggle.addEventListener('mousedown', (e) => e.preventDefault());
-            toggle.addEventListener('click', () => {
+
+            const openFromControl = (e) => {
+                if (!editingSettings) return;
+                e.preventDefault();
+                e.stopPropagation();
                 if (wrap.classList.contains('is-open')) closeSettingsSelect(wrap);
                 else openSettingsSelect(wrap);
-            });
+            };
+
+            input.addEventListener('mousedown', openFromControl);
+            toggle.addEventListener('mousedown', openFromControl);
         });
         document.addEventListener('pointerdown', (e) => {
             if (e.target.closest('[data-settings-sselect]')) return;

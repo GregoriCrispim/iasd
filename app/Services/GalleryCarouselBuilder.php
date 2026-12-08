@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\DB;
 
 class GalleryCarouselBuilder
 {
+    /** @var array<int, bool> */
+    protected array $fileExistsCache = [];
+
     /**
      * Resolve o carrossel público/admin conforme as configurações.
      *
@@ -171,11 +174,13 @@ class GalleryCarouselBuilder
         }
 
         $limit = max(1, (int) $settings->photos_per_album);
-        $query = $album->photos()->orderBy('sort_order')->orderBy('id');
+
+        // Busca um pouco a mais só quando precisa filtrar arquivos inexistentes.
+        $fetch = max($limit, min($limit * 2, $limit + 4));
 
         $photos = $shuffle
-            ? $album->photos()->inRandomOrder()->limit($limit * 3)->get()
-            : $query->limit($limit * 3)->get();
+            ? $album->photos()->inRandomOrder()->limit($fetch)->get()
+            : $album->photos()->orderBy('sort_order')->orderBy('id')->limit($fetch)->get();
 
         $valid = $photos->filter(fn (GalleryPhoto $photo) => $this->photoFileExists($photo))->values();
 
@@ -297,7 +302,12 @@ class GalleryCarouselBuilder
 
     protected function photoFileExists(GalleryPhoto $photo): bool
     {
-        return is_file($photo->absolutePath())
+        $id = (int) $photo->id;
+        if (array_key_exists($id, $this->fileExistsCache)) {
+            return $this->fileExistsCache[$id];
+        }
+
+        return $this->fileExistsCache[$id] = is_file($photo->absolutePath())
             || $photo->uploadFileExists()
             || (bool) $photo->legacyAbsolutePath();
     }

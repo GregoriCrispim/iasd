@@ -65,7 +65,7 @@ class GalleryCarouselController extends Controller
             ])],
             'album_limit' => ['required', 'integer', 'min:1', 'max:100'],
             'selected_album_ids' => ['nullable', 'array'],
-            'selected_album_ids.*' => ['integer', 'exists:gallery_albums,id'],
+            'selected_album_ids.*' => ['integer'],
             'photo_strategy' => ['required', Rule::in([
                 GalleryCarouselSetting::PHOTO_STRATEGY_COVER,
                 GalleryCarouselSetting::PHOTO_STRATEGY_RANDOM,
@@ -76,6 +76,15 @@ class GalleryCarouselController extends Controller
             'slide_duration_sec' => ['required', 'integer', 'min:1', 'max:60'],
         ]);
 
+        $selectedAlbumIds = array_values(array_unique(array_map('intval', $data['selected_album_ids'] ?? [])));
+        if ($selectedAlbumIds !== []) {
+            $selectedAlbumIds = GalleryAlbum::query()
+                ->whereIn('id', $selectedAlbumIds)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
         $settings = GalleryCarouselSetting::current();
 
         // Salvar a configuração do algoritmo sempre volta ao modo automático.
@@ -83,7 +92,7 @@ class GalleryCarouselController extends Controller
             'mode' => GalleryCarouselSetting::MODE_AUTO,
             'album_source' => $data['album_source'],
             'album_limit' => $data['album_limit'],
-            'selected_album_ids' => array_values(array_unique(array_map('intval', $data['selected_album_ids'] ?? []))),
+            'selected_album_ids' => $selectedAlbumIds,
             'photo_strategy' => $data['photo_strategy'],
             'photos_per_album' => $data['photos_per_album'],
             'target_count' => $data['target_count'],
@@ -92,12 +101,13 @@ class GalleryCarouselController extends Controller
         ]);
         $settings->save();
 
-        $slides = $this->builder->preview($settings->fresh());
+        $fresh = $settings->fresh();
+        $slides = $this->builder->preview($fresh);
 
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => 'Configurações do carrossel salvas.',
-                'settings' => $settings->fresh()->toAdminArray(),
+                'settings' => $fresh->toAdminArray(),
                 'slides' => $slides,
             ]);
         }

@@ -1,13 +1,21 @@
 /* Galeria — gestão do carrossel */
-.adm-carousel__panel { margin-bottom: 16px; }
-.adm-carousel__panel .card-body { padding: 20px; }
+.adm-carousel__panel { margin-bottom: 16px; overflow: visible; }
+.adm-carousel__panel .card-body { padding: 20px; overflow: visible; }
+#admCarouselSettingsCard { overflow: visible; }
 .adm-carousel__panel-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px 18px;
     margin-bottom: 16px;
+}
+.adm-carousel__panel-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+    flex-wrap: wrap;
 }
 .adm-carousel__title {
     margin: 0 0 4px;
@@ -37,6 +45,7 @@
 .adm-carousel__empty[hidden],
 .adm-carousel__live[hidden],
 .adm-carousel__album-picks[hidden],
+.adm-carousel__switch[hidden],
 [data-recent-only][hidden],
 [data-random-only][hidden],
 #admCarouselSettingsFoot[hidden],
@@ -57,8 +66,7 @@
     opacity: .72;
 }
 .adm-carousel__settings-fieldset:disabled .input,
-.adm-carousel__settings-fieldset:disabled .adm-sselect__control,
-.adm-carousel__settings-fieldset:disabled .adm-carousel__check {
+.adm-carousel__settings-fieldset:disabled .adm-sselect__control {
     cursor: not-allowed;
 }
 .adm-carousel__settings-fieldset:disabled .adm-sselect__input {
@@ -67,25 +75,34 @@
 
 .adm-carousel__settings-row {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: end;
-    gap: 12px;
-    overflow-x: auto;
-    padding-bottom: 2px;
+    gap: 14px 12px;
+    overflow: visible;
 }
 .adm-carousel__field {
+    position: relative;
     margin: 0;
-    flex: 1 1 0;
-    min-width: 140px;
+    flex: 1 1 160px;
+    min-width: 160px;
+    overflow: visible;
 }
-.adm-carousel__field > label {
+.adm-carousel__field:has([data-settings-sselect]) {
+    flex: 1 1 220px;
+    min-width: 220px;
+    z-index: 2;
+}
+.adm-carousel__field:has([data-settings-sselect].is-open) {
+    z-index: 90;
+}
+.adm-carousel__field > label,
+.adm-carousel__field-label {
     display: block;
     margin: 0 0 8px;
     font-size: 12.5px;
     font-weight: 600;
     color: #334155;
     line-height: 1.3;
-    white-space: nowrap;
 }
 .adm-carousel__field .input,
 .adm-carousel__field .adm-sselect {
@@ -95,28 +112,75 @@
     min-height: 44px;
     border-radius: 9px;
 }
-.adm-carousel__field--check {
-    flex: 0 0 auto;
-    min-width: 190px;
-    padding-bottom: 8px;
-}
-.adm-carousel__check {
+.adm-carousel__switch {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     margin: 0;
-    min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid var(--adm-border);
-    border-radius: 9px;
+    cursor: pointer;
+    user-select: none;
+}
+.adm-carousel__switch-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 2;
+}
+.adm-carousel__switch-track {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 28px;
+    border-radius: 999px;
+    background: #64748b;
+    border: 1px solid #475569;
+    box-sizing: border-box;
+    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, .18);
+}
+.adm-carousel__switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
     background: #fff;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .35);
+    transition: transform .18s ease;
+}
+.adm-carousel__switch-text {
     font-size: 13px;
-    font-weight: 500;
-    color: var(--adm-text);
+    font-weight: 600;
+    color: #334155;
+    line-height: 1.2;
     white-space: nowrap;
 }
-.adm-carousel__check input {
-    margin: 0;
+.adm-carousel__switch-input:checked + .adm-carousel__switch-track {
+    background: #2563eb;
+    border-color: #1d4ed8;
+    box-shadow: inset 0 1px 2px rgba(29, 78, 216, .25);
+}
+.adm-carousel__switch-input:checked + .adm-carousel__switch-track::after {
+    transform: translateX(20px);
+}
+.adm-carousel__switch-input:focus-visible + .adm-carousel__switch-track {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .28);
+}
+.adm-carousel__switch:hover .adm-carousel__switch-track {
+    filter: brightness(1.05);
+}
+.adm-carousel__switch.is-disabled {
+    opacity: .75;
+    pointer-events: none;
+    cursor: not-allowed;
 }
 
 .adm-sselect.is-disabled {
@@ -124,6 +188,13 @@
 }
 .adm-sselect.is-disabled .adm-sselect__control {
     background: #f8fafc;
+}
+.adm-carousel__field .adm-sselect.is-open {
+    z-index: 100;
+}
+.adm-carousel__field .adm-sselect__panel {
+    min-width: 100%;
+    width: max(100%, 260px);
 }
 
 .adm-carousel__album-picks {
@@ -175,8 +246,6 @@
     justify-content: space-between;
     gap: 12px;
     margin-top: 16px;
-    padding-top: 14px;
-    border-top: 1px solid var(--adm-border);
 }
 .adm-carousel__settings-foot-actions {
     display: flex;
@@ -291,11 +360,22 @@ dialog.adm-dialog.adm-dialog--carousel-add {
 }
 dialog.adm-dialog.adm-dialog--carousel-add {
     width: min(980px, 96vw);
+    max-height: min(90vh, 860px);
+}
+dialog.adm-dialog.adm-dialog--carousel-add[open] {
+    display: flex;
+    flex-direction: column;
 }
 dialog.adm-dialog.adm-dialog--carousel-frame::backdrop,
 dialog.adm-dialog.adm-dialog--carousel-add::backdrop {
     background: rgba(15, 23, 42, .62);
     backdrop-filter: blur(6px);
+}
+.adm-carousel-add-modal {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: min(90vh, 860px);
 }
 .adm-carousel-frame-modal__head,
 .adm-carousel-frame-modal__foot,
@@ -309,6 +389,7 @@ dialog.adm-dialog.adm-dialog--carousel-add::backdrop {
 .adm-carousel-frame-modal__head,
 .adm-carousel-add-modal__head {
     border-bottom: 1px solid var(--adm-border);
+    flex: 0 0 auto;
 }
 .adm-carousel-frame-modal__head h2,
 .adm-carousel-add-modal__head h2 {
@@ -318,6 +399,12 @@ dialog.adm-dialog.adm-dialog--carousel-add::backdrop {
 .adm-carousel-frame-modal__body,
 .adm-carousel-add-modal__body {
     padding: 16px 18px;
+}
+.adm-carousel-add-modal__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
 }
 .adm-carousel-frame-modal__viewport {
     position: relative;
@@ -451,21 +538,18 @@ dialog.adm-dialog.adm-dialog--carousel-add::backdrop {
     margin-top: 14px;
 }
 
-@media (max-width: 1100px) {
-    .adm-carousel__settings-row {
-        flex-wrap: wrap;
-    }
-    .adm-carousel__field {
-        flex: 1 1 calc(33.333% - 12px);
-        min-width: 180px;
-    }
-    .adm-carousel__field--check {
-        flex: 1 1 100%;
-    }
-}
 @media (max-width: 720px) {
-    .adm-carousel__field {
+    .adm-carousel__field,
+    .adm-carousel__field:has([data-settings-sselect]) {
         flex: 1 1 100%;
         min-width: 0;
+    }
+    .adm-carousel__panel-head-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .adm-carousel__switch-text {
+        white-space: normal;
+        max-width: 11rem;
     }
 }

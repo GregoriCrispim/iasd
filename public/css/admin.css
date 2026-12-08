@@ -38,6 +38,50 @@ body.adm {
 a { color: var(--adm-primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
+/* Controles clicáveis: pointer em todo o painel */
+.adm :is(
+    a,
+    button,
+    summary,
+    label,
+    select,
+    textarea,
+    .btn,
+    .input,
+    .select,
+    [role="button"],
+    [role="option"],
+    [role="tab"],
+    [role="switch"],
+    [role="menuitem"],
+    [role="checkbox"],
+    [role="radio"],
+    input,
+    .adm-sselect__control,
+    .adm-sselect__input,
+    .adm-sselect__toggle,
+    .adm-sselect__option,
+    .adm-tabs__item,
+    .adm-nav a,
+    [data-select-slide],
+    [data-remove-slide],
+    [data-remove-photo],
+    [data-frame-photo],
+    [data-album-edit],
+    [data-close-frame],
+    [data-close-add]
+) {
+    cursor: pointer;
+}
+.adm :is(button, .btn, input, select, textarea, label, a, [role="button"]):disabled,
+.adm :is(button, .btn, input, select, textarea, label, a, [role="button"])[disabled],
+.adm .is-disabled,
+.adm .adm-sselect.is-disabled,
+.adm .adm-sselect.is-disabled .adm-sselect__input,
+.adm .adm-sselect.is-disabled .adm-sselect__control {
+    cursor: not-allowed;
+}
+
 /* ---------- Layout ---------- */
 .adm-shell { display: flex; min-height: 100vh; }
 
