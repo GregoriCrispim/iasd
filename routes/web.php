@@ -161,10 +161,15 @@ Route::middleware(['auth:admin'])
 
             // Carrossel público
             Route::get('/galeria/carrossel', [GalleryCarouselController::class, 'index'])->name('galeria.carousel');
+            Route::get('/galeria/carrossel/preview', [GalleryCarouselController::class, 'preview'])->name('galeria.carousel.preview');
+            Route::put('/galeria/carrossel/config', [GalleryCarouselController::class, 'updateSettings'])->name('galeria.carousel.settings');
+            Route::post('/galeria/carrossel/personalizar', [GalleryCarouselController::class, 'materialize'])->name('galeria.carousel.materialize');
             Route::get('/galeria/carrossel/albuns/{album}/fotos', [GalleryCarouselController::class, 'albumPhotos'])->name('galeria.carousel.album-photos');
             Route::post('/galeria/carrossel', [GalleryCarouselController::class, 'store'])->name('galeria.carousel.store');
+            Route::put('/galeria/carrossel/enquadramento', [GalleryCarouselController::class, 'updateFrame'])->name('galeria.carousel.frame');
             Route::put('/galeria/carrossel/ordem', [GalleryCarouselController::class, 'reorder'])->name('galeria.carousel.reorder');
             Route::put('/galeria/carrossel/{slide}', [GalleryCarouselController::class, 'update'])->name('galeria.carousel.update');
+            Route::delete('/galeria/carrossel/foto/{photo}', [GalleryCarouselController::class, 'destroyByPhoto'])->name('galeria.carousel.destroy-photo');
             Route::delete('/galeria/carrossel/{slide}', [GalleryCarouselController::class, 'destroy'])->name('galeria.carousel.destroy');
 
             Route::get('/galeria/{album}', [GalleryAlbumController::class, 'show'])->name('galeria.show');

@@ -1,0 +1,418 @@
+/* Galeria — gestão profissional do carrossel */
+.adm-carousel__panel { margin-bottom: 16px; }
+.adm-carousel__panel .card-body { padding: 20px; }
+.adm-carousel__panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 18px;
+    margin-bottom: 14px;
+}
+.adm-carousel__title {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 700;
+}
+.adm-carousel__subtitle {
+    margin: 0 0 2px;
+    font-size: 14px;
+    font-weight: 700;
+}
+.adm-carousel__hint {
+    margin: 0;
+    color: var(--adm-muted);
+    font-size: 13px;
+    line-height: 1.45;
+}
+.adm-carousel__empty {
+    padding: 22px 16px;
+    border: 1px dashed var(--adm-border);
+    border-radius: 12px;
+    color: var(--adm-muted);
+    font-size: 13.5px;
+    text-align: center;
+    background: #f8fafc;
+}
+.adm-carousel__empty[hidden],
+.adm-carousel__live[hidden],
+.adm-carousel__photos[hidden],
+.adm-carousel__album-picks[hidden],
+[data-recent-only][hidden],
+[data-random-only][hidden],
+#admCarouselMaterialize[hidden] {
+    display: none !important;
+}
+.adm-carousel__mode {
+    display: inline-flex;
+    padding: 4px;
+    border: 1px solid var(--adm-border);
+    border-radius: 12px;
+    background: #f8fafc;
+    gap: 4px;
+}
+.adm-carousel__mode-btn {
+    border: 0;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.adm-carousel__mode-btn.is-active {
+    background: #fff;
+    color: var(--adm-primary);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+.adm-carousel__settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+}
+.adm-carousel__check-field { display: flex; align-items: end; }
+.adm-carousel__check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.35;
+    cursor: pointer;
+}
+.adm-carousel__check input { margin-top: 2px; }
+.adm-carousel__settings.is-manual-mode .adm-carousel__settings-grid,
+.adm-carousel__settings.is-manual-mode .adm-carousel__album-picks {
+    opacity: .55;
+}
+.adm-carousel__settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+}
+.adm-carousel__settings-status { font-size: 13px; }
+.adm-carousel__album-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    max-height: 240px;
+    overflow: auto;
+    padding: 4px;
+}
+.adm-carousel__album-chip {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--adm-border);
+    border-radius: 12px;
+    background: #fff;
+    cursor: pointer;
+}
+.adm-carousel__album-chip:has(input:checked) {
+    border-color: rgba(37, 99, 235, .45);
+    background: #f8fbff;
+}
+.adm-carousel__album-chip-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.adm-carousel__album-chip-body strong {
+    font-size: 13.5px;
+    line-height: 1.25;
+}
+.adm-carousel__album-chip-body small {
+    color: var(--adm-muted);
+    font-size: 12px;
+}
+.adm-carousel__live { margin-bottom: 8px; }
+.adm-carousel__live-frame {
+    position: relative;
+    width: 100%;
+    height: clamp(220px, 34vw, 420px);
+    border-radius: 16px;
+    overflow: hidden;
+    background: #001531;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .12);
+}
+.adm-carousel__live-track { position: relative; width: 100%; height: 100%; }
+.adm-carousel__live-slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .8s ease;
+    overflow: hidden;
+}
+.adm-carousel__live-slide.is-active { opacity: 1; visibility: visible; z-index: 1; }
+.adm-carousel__live-slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.adm-carousel__live-caption {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 1.4rem 1.2rem 1.1rem;
+    background: linear-gradient(transparent, rgba(0, 21, 49, .85));
+    color: #fff;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    pointer-events: none;
+}
+.adm-carousel__live-caption strong {
+    font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+    font-weight: 700;
+}
+.adm-carousel__live-caption span { font-size: .85rem; opacity: .9; }
+.adm-carousel__live-actions {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 3;
+    display: flex;
+    gap: 8px;
+}
+.adm-carousel__live-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.3);
+    background: rgba(0,0,0,.35);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.adm-carousel__live-nav:hover { background: rgba(0,0,0,.55); }
+.adm-carousel__live-nav.prev { left: 12px; }
+.adm-carousel__live-nav.next { right: 12px; }
+.adm-carousel__live-dots {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    z-index: 2;
+    display: flex;
+    gap: 6px;
+}
+.adm-carousel__live-dot {
+    width: 9px;
+    height: 9px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,.45);
+    padding: 0;
+    cursor: pointer;
+}
+.adm-carousel__live-dot.is-active { background: #fff; transform: scale(1.2); }
+.adm-carousel__filmstrip {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 4px;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+}
+.adm-carousel__filmstrip-empty {
+    color: var(--adm-muted);
+    font-size: 13px;
+    padding: 12px 4px;
+}
+.adm-carousel__film-item {
+    flex: 0 0 280px;
+    display: grid;
+    grid-template-columns: 24px 64px minmax(0, 1fr) auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    border: 1px solid var(--adm-border);
+    border-radius: 12px;
+    background: #fff;
+}
+.adm-carousel__film-item.is-dragging { opacity: .55; }
+.adm-carousel__drag {
+    border: 0;
+    background: transparent;
+    color: #94a3b8;
+    cursor: grab;
+    width: 24px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.adm-carousel__film-thumb {
+    border: 0;
+    padding: 0;
+    width: 64px;
+    height: 42px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #e8eef5;
+    cursor: pointer;
+}
+.adm-carousel__film-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.adm-carousel__film-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.adm-carousel__film-meta strong,
+.adm-carousel__film-meta span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.adm-carousel__film-meta strong { font-size: 13px; }
+.adm-carousel__film-meta span { color: var(--adm-muted); font-size: 12px; }
+.adm-carousel__picker .adm-carousel__panel-head { align-items: flex-end; }
+.adm-carousel__album-field {
+    min-width: min(320px, 100%);
+    margin: 0;
+}
+.adm-carousel__album-field .adm-sselect { z-index: 5; }
+.adm-carousel__photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 10px;
+}
+.adm-carousel__photo {
+    position: relative;
+    border: 1px solid var(--adm-border);
+    border-radius: 12px;
+    overflow: hidden;
+    padding: 0;
+    background: #e8eef5;
+    aspect-ratio: 4 / 3;
+    cursor: pointer;
+}
+.adm-carousel__photo:hover:not(:disabled) {
+    border-color: rgba(37, 99, 235, .45);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .1);
+}
+.adm-carousel__photo.is-selected,
+.adm-carousel__photo:disabled { opacity: .72; cursor: default; }
+.adm-carousel__photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.adm-carousel__photo-badge {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    padding: 4px 6px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, .78);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+}
+
+dialog.adm-dialog.adm-dialog--carousel-frame {
+    width: min(920px, 96vw);
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, .32);
+}
+dialog.adm-dialog.adm-dialog--carousel-frame::backdrop {
+    background: rgba(15, 23, 42, .62);
+    backdrop-filter: blur(6px);
+}
+.adm-carousel-frame-modal__head,
+.adm-carousel-frame-modal__foot {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px;
+}
+.adm-carousel-frame-modal__head { border-bottom: 1px solid var(--adm-border); }
+.adm-carousel-frame-modal__head h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+}
+.adm-carousel-frame-modal__body { padding: 16px 18px; }
+.adm-carousel-frame-modal__viewport {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 100 / 34;
+    max-height: min(52vh, 420px);
+    border-radius: 14px;
+    overflow: hidden;
+    background: #001531;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.adm-carousel-frame-modal__viewport.is-panning { cursor: grabbing; }
+.adm-carousel-frame-modal__viewport img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    will-change: transform;
+}
+.adm-carousel-frame-modal__controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    margin-top: 12px;
+}
+.adm-carousel-frame-modal__controls label {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+.adm-carousel-frame-modal__controls input[type="range"] {
+    width: 100%;
+    accent-color: var(--adm-primary);
+}
+.adm-carousel-frame-modal__foot {
+    border-top: 1px solid var(--adm-border);
+    align-items: center;
+    background: #f8fafc;
+}
+.adm-carousel-frame-modal__actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+}
+@media (max-width: 980px) {
+    .adm-carousel__picker .adm-carousel__panel-head { align-items: stretch; }
+    .adm-carousel__album-field { width: 100%; min-width: 0; }
+    .adm-carousel__film-item { flex-basis: 260px; }
+}

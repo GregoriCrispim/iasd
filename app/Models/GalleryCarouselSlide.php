@@ -7,8 +7,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GalleryCarouselSlide extends Model
 {
-    public const MAX_SLIDES = 12;
-
     public const MIN_ZOOM = 1.0;
 
     public const MAX_ZOOM = 4.0;

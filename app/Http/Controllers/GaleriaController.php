@@ -3,12 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\GalleryAlbum;
-use App\Models\GalleryCarouselSlide;
 use App\Models\GalleryPhoto;
+use App\Services\GalleryCarouselBuilder;
 use App\Services\GalleryImageProcessor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
@@ -16,10 +15,6 @@ use ZipArchive;
 class GaleriaController extends Controller
 {
     private const THUMB_WIDTH = GalleryImageProcessor::THUMB_MAX_WIDTH;
-
-    private const CARROSSEL_EVENTOS = 3;
-
-    private const CARROSSEL_FOTOS = 10;
 
     private const FOTOS_POR_LOTE = 24;
 
@@ -49,7 +44,7 @@ class GaleriaController extends Controller
         return view('pages.galeria.index', [
             'eventos' => $eventos,
             'months' => $months,
-            'carrossel' => $this->buildCarrossel($albums->take(self::CARROSSEL_EVENTOS)),
+            'carrossel' => app(GalleryCarouselBuilder::class)->build(),
         ]);
     }
 
@@ -189,94 +184,6 @@ class GaleriaController extends Controller
         $nomeZip = Str::slug($album->title ?: $album->slug).'.zip';
 
         return response()->download($zipPath, $nomeZip)->deleteFileAfterSend(true);
-    }
-
-    /**
-     * @param  Collection<int, GalleryAlbum>  $albums
-     * @return list<array{eventoId:string,eventoTitle:string,eventoDate:?string,imageUrl:string,objectPosition:string,cropStyle:string}>
-     */
-    private function buildCarrossel($albums): array
-    {
-        $configured = $this->configuredCarrosselSlides();
-        if ($configured !== []) {
-            return $configured;
-        }
-
-        $pool = [];
-
-        foreach ($albums as $album) {
-            $photos = GalleryPhoto::query()
-                ->where('gallery_album_id', $album->id)
-                ->inRandomOrder()
-                ->limit(4)
-                ->get();
-
-            if ($photos->isEmpty()) {
-                continue;
-            }
-
-            foreach ($photos as $photo) {
-                $pool[] = [
-                    'eventoId' => $album->slug,
-                    'eventoTitle' => $album->title,
-                    'eventoDate' => $album->dateShort(),
-                    // Versão de overlay (~1920px): o carrossel é grande e precisa
-                    // de mais qualidade do que a miniatura da grade.
-                    'imageUrl' => $photo->displayUrl(),
-                    'objectPosition' => '50% 50%',
-                    'cropStyle' => 'object-position: 50% 50%; transform-origin: 50% 50%; transform: scale(1);',
-                ];
-            }
-        }
-
-        shuffle($pool);
-
-        return array_slice($pool, 0, self::CARROSSEL_FOTOS);
-    }
-
-    /**
-     * Slides definidos no painel admin. Ignora fotos órfãs ou de álbuns
-     * não publicados.
-     *
-     * @return list<array{eventoId:string,eventoTitle:string,eventoDate:?string,imageUrl:string,objectPosition:string,cropStyle:string}>
-     */
-    private function configuredCarrosselSlides(): array
-    {
-        $slides = GalleryCarouselSlide::query()
-            ->with(['photo.album'])
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
-
-        if ($slides->isEmpty()) {
-            return [];
-        }
-
-        $items = [];
-
-        foreach ($slides as $slide) {
-            $photo = $slide->photo;
-            $album = $photo?->album;
-
-            if (! $photo || ! $album || ! $album->is_published) {
-                continue;
-            }
-
-            if (! is_file($photo->absolutePath()) && ! $photo->uploadFileExists() && ! $photo->legacyAbsolutePath()) {
-                continue;
-            }
-
-            $items[] = [
-                'eventoId' => $album->slug,
-                'eventoTitle' => $album->title,
-                'eventoDate' => $album->dateShort(),
-                'imageUrl' => $photo->displayUrl(),
-                'objectPosition' => $slide->objectPositionCss(),
-                'cropStyle' => $slide->cropStyleCss(),
-            ];
-        }
-
-        return $items;
     }
 
     /**

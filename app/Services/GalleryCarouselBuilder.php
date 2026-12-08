@@ -1,0 +1,304 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\GalleryAlbum;
+use App\Models\GalleryCarouselSetting;
+use App\Models\GalleryCarouselSlide;
+use App\Models\GalleryPhoto;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class GalleryCarouselBuilder
+{
+    /**
+     * Resolve o carrossel público/admin conforme as configurações.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function build(?GalleryCarouselSetting $settings = null, bool $stable = false): array
+    {
+        $settings ??= GalleryCarouselSetting::current();
+
+        if ($settings->isManual()) {
+            return $this->fromStoredSlides();
+        }
+
+        $items = $this->buildAuto($settings, shuffle: ! $stable && $settings->reshuffle_on_view);
+
+        return $this->applyStoredFrames($items);
+    }
+
+    /**
+     * Snapshot estável para o painel (não embaralha a cada refresh).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function preview(GalleryCarouselSetting $settings): array
+    {
+        if ($settings->isManual()) {
+            return $this->fromStoredSlides();
+        }
+
+        return $this->applyStoredFrames($this->buildAuto($settings, shuffle: false));
+    }
+
+    /**
+     * Materializa o carrossel automático atual como lista manual.
+     *
+     * @return Collection<int, GalleryCarouselSlide>
+     */
+    public function materializeAsManual(GalleryCarouselSetting $settings): Collection
+    {
+        $items = $this->preview($settings);
+
+        return DB::transaction(function () use ($items, $settings) {
+            GalleryCarouselSlide::query()->delete();
+
+            $slides = collect();
+            foreach (array_values($items) as $index => $item) {
+                $slides->push(GalleryCarouselSlide::create([
+                    'gallery_photo_id' => (int) $item['photo_id'],
+                    'sort_order' => $index + 1,
+                    'position_x' => $item['position_x'],
+                    'position_y' => $item['position_y'],
+                    'zoom' => $item['zoom'],
+                ]));
+            }
+
+            $settings->update(['mode' => GalleryCarouselSetting::MODE_MANUAL]);
+
+            return $slides->load('photo.album');
+        });
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function fromStoredSlides(): array
+    {
+        $slides = GalleryCarouselSlide::query()
+            ->with(['photo.album'])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $items = [];
+        foreach ($slides as $slide) {
+            $payload = $this->payloadFromSlide($slide);
+            if ($payload) {
+                $items[] = $payload;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function buildAuto(GalleryCarouselSetting $settings, bool $shuffle): array
+    {
+        $albums = $this->resolveAlbums($settings);
+        if ($albums->isEmpty()) {
+            return [];
+        }
+
+        $pool = [];
+
+        foreach ($albums as $album) {
+            $photos = $this->pickPhotosForAlbum($album, $settings, $shuffle);
+            foreach ($photos as $photo) {
+                $pool[] = $this->payloadFromPhoto($photo, $album);
+            }
+        }
+
+        if ($shuffle) {
+            shuffle($pool);
+        }
+
+        $target = (int) $settings->target_count;
+        if ($target > 0 && count($pool) > $target) {
+            $pool = array_slice($pool, 0, $target);
+        }
+
+        return array_values($pool);
+    }
+
+    /**
+     * @return Collection<int, GalleryAlbum>
+     */
+    protected function resolveAlbums(GalleryCarouselSetting $settings): Collection
+    {
+        $query = GalleryAlbum::query()
+            ->published()
+            ->with(['coverPhoto'])
+            ->withCount('photos')
+            ->orderByDesc('event_date')
+            ->orderByDesc('id');
+
+        if ($settings->album_source === GalleryCarouselSetting::ALBUM_SOURCE_SELECTED) {
+            $ids = $settings->selectedAlbumIds();
+            if ($ids === []) {
+                return collect();
+            }
+
+            return $query->whereIn('id', $ids)->get()
+                ->sortBy(fn (GalleryAlbum $album) => array_search($album->id, $ids, true))
+                ->values();
+        }
+
+        return $query->limit(max(1, (int) $settings->album_limit))->get();
+    }
+
+    /**
+     * @return Collection<int, GalleryPhoto>
+     */
+    protected function pickPhotosForAlbum(GalleryAlbum $album, GalleryCarouselSetting $settings, bool $shuffle): Collection
+    {
+        if ($settings->photo_strategy === GalleryCarouselSetting::PHOTO_STRATEGY_COVER) {
+            $cover = $album->coverPhoto;
+            if ($cover && $this->photoFileExists($cover)) {
+                return collect([$cover]);
+            }
+
+            $fallback = $album->photos()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->first();
+
+            return $fallback && $this->photoFileExists($fallback) ? collect([$fallback]) : collect();
+        }
+
+        $limit = max(1, (int) $settings->photos_per_album);
+        $query = $album->photos()->orderBy('sort_order')->orderBy('id');
+
+        $photos = $shuffle
+            ? $album->photos()->inRandomOrder()->limit($limit * 3)->get()
+            : $query->limit($limit * 3)->get();
+
+        $valid = $photos->filter(fn (GalleryPhoto $photo) => $this->photoFileExists($photo))->values();
+
+        if ($shuffle) {
+            $valid = $valid->shuffle();
+        }
+
+        return $valid->take($limit)->values();
+    }
+
+    /**
+     * Aplica enquadramentos salvos (por foto) sobre itens gerados automaticamente.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    protected function applyStoredFrames(array $items): array
+    {
+        if ($items === []) {
+            return [];
+        }
+
+        $photoIds = array_values(array_unique(array_map(fn ($item) => (int) $item['photo_id'], $items)));
+        $frames = GalleryCarouselSlide::query()
+            ->whereIn('gallery_photo_id', $photoIds)
+            ->get()
+            ->keyBy('gallery_photo_id');
+
+        foreach ($items as &$item) {
+            $frame = $frames->get((int) $item['photo_id']);
+            if (! $frame) {
+                continue;
+            }
+            $position = $frame->position();
+            $item['position_x'] = $position['x'];
+            $item['position_y'] = $position['y'];
+            $item['zoom'] = $frame->zoomValue();
+            $item['object_position'] = $frame->objectPositionCss();
+            $item['crop_style'] = $frame->cropStyleCss();
+            $item['slide_id'] = $frame->id;
+        }
+        unset($item);
+
+        return $items;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function payloadFromSlide(GalleryCarouselSlide $slide): ?array
+    {
+        $photo = $slide->photo;
+        $album = $photo?->album;
+
+        if (! $photo || ! $album) {
+            return null;
+        }
+
+        if ($album->is_published === false) {
+            return null;
+        }
+
+        if (! $this->photoFileExists($photo)) {
+            return null;
+        }
+
+        $position = $slide->position();
+
+        return [
+            'slide_id' => $slide->id,
+            'photo_id' => $photo->id,
+            'sort_order' => $slide->sort_order,
+            'eventoId' => $album->slug,
+            'eventoTitle' => $album->title,
+            'eventoDate' => $album->dateShort(),
+            'imageUrl' => $photo->displayUrl(),
+            'thumbUrl' => $photo->thumbUrl(),
+            'filename' => $photo->original_filename ?: $photo->basename(),
+            'album_title' => $album->title,
+            'album_date' => $album->dateShort(),
+            'album_slug' => $album->slug,
+            'position_x' => $position['x'],
+            'position_y' => $position['y'],
+            'zoom' => $slide->zoomValue(),
+            'object_position' => $slide->objectPositionCss(),
+            'crop_style' => $slide->cropStyleCss(),
+            'objectPosition' => $slide->objectPositionCss(),
+            'cropStyle' => $slide->cropStyleCss(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function payloadFromPhoto(GalleryPhoto $photo, GalleryAlbum $album): array
+    {
+        return [
+            'slide_id' => null,
+            'photo_id' => $photo->id,
+            'sort_order' => null,
+            'eventoId' => $album->slug,
+            'eventoTitle' => $album->title,
+            'eventoDate' => $album->dateShort(),
+            'imageUrl' => $photo->displayUrl(),
+            'thumbUrl' => $photo->thumbUrl(),
+            'filename' => $photo->original_filename ?: $photo->basename(),
+            'album_title' => $album->title,
+            'album_date' => $album->dateShort(),
+            'album_slug' => $album->slug,
+            'position_x' => 50.0,
+            'position_y' => 50.0,
+            'zoom' => 1.0,
+            'object_position' => '50% 50%',
+            'crop_style' => 'object-position: 50% 50%; transform-origin: 50% 50%; transform: scale(1);',
+            'objectPosition' => '50% 50%',
+            'cropStyle' => 'object-position: 50% 50%; transform-origin: 50% 50%; transform: scale(1);',
+        ];
+    }
+
+    protected function photoFileExists(GalleryPhoto $photo): bool
+    {
+        return is_file($photo->absolutePath())
+            || $photo->uploadFileExists()
+            || (bool) $photo->legacyAbsolutePath();
+    }
+}

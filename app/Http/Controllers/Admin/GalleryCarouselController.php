@@ -4,38 +4,134 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\GalleryAlbum;
+use App\Models\GalleryCarouselSetting;
 use App\Models\GalleryCarouselSlide;
 use App\Models\GalleryPhoto;
 use App\Models\User;
+use App\Services\GalleryCarouselBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class GalleryCarouselController extends Controller
 {
+    public function __construct(protected GalleryCarouselBuilder $builder) {}
+
     public function index(Request $request): View
     {
         $this->authorizeCarousel($request);
 
-        $slides = GalleryCarouselSlide::query()
-            ->with(['photo.album'])
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
+        $settings = GalleryCarouselSetting::current();
+        $slides = $this->builder->preview($settings);
 
         $albums = GalleryAlbum::query()
             ->withCount('photos')
             ->orderByDesc('event_date')
             ->orderByDesc('id')
-            ->get(['id', 'title', 'event_date', 'slug']);
+            ->get(['id', 'title', 'event_date', 'slug', 'is_published']);
 
         return view('admin.galeria.carousel', [
+            'settings' => $settings->toAdminArray(),
             'slides' => $slides,
             'albums' => $albums,
-            'maxSlides' => GalleryCarouselSlide::MAX_SLIDES,
+            'frameAspect' => GalleryCarouselSlide::FRAME_ASPECT,
+            'minZoom' => GalleryCarouselSlide::MIN_ZOOM,
+            'maxZoom' => GalleryCarouselSlide::MAX_ZOOM,
         ]);
+    }
+
+    public function updateSettings(Request $request): RedirectResponse|JsonResponse
+    {
+        $this->authorizeCarousel($request);
+
+        $data = $request->validate([
+            'mode' => ['required', Rule::in([GalleryCarouselSetting::MODE_AUTO, GalleryCarouselSetting::MODE_MANUAL])],
+            'album_source' => ['required', Rule::in([
+                GalleryCarouselSetting::ALBUM_SOURCE_RECENT,
+                GalleryCarouselSetting::ALBUM_SOURCE_SELECTED,
+            ])],
+            'album_limit' => ['required', 'integer', 'min:1', 'max:100'],
+            'selected_album_ids' => ['nullable', 'array'],
+            'selected_album_ids.*' => ['integer', 'exists:gallery_albums,id'],
+            'photo_strategy' => ['required', Rule::in([
+                GalleryCarouselSetting::PHOTO_STRATEGY_COVER,
+                GalleryCarouselSetting::PHOTO_STRATEGY_RANDOM,
+            ])],
+            'photos_per_album' => ['required', 'integer', 'min:1', 'max:50'],
+            'target_count' => ['required', 'integer', 'min:0', 'max:500'],
+            'reshuffle_on_view' => ['sometimes', 'boolean'],
+        ]);
+
+        $settings = GalleryCarouselSetting::current();
+
+        // Ao mudar de automático para personalizado, materializa o snapshot atual.
+        if ($data['mode'] === GalleryCarouselSetting::MODE_MANUAL && $settings->isAuto()) {
+            $this->builder->materializeAsManual($settings);
+            $settings = $settings->fresh();
+        }
+
+        $settings->fill([
+            'mode' => $data['mode'],
+            'album_source' => $data['album_source'],
+            'album_limit' => $data['album_limit'],
+            'selected_album_ids' => array_values(array_unique(array_map('intval', $data['selected_album_ids'] ?? []))),
+            'photo_strategy' => $data['photo_strategy'],
+            'photos_per_album' => $data['photos_per_album'],
+            'target_count' => $data['target_count'],
+            'reshuffle_on_view' => $request->boolean('reshuffle_on_view'),
+        ]);
+        $settings->save();
+
+        $slides = $this->builder->preview($settings->fresh());
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Configurações do carrossel salvas.',
+                'settings' => $settings->fresh()->toAdminArray(),
+                'slides' => $slides,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.galeria.carousel')
+            ->with('success', 'Configurações do carrossel salvas.');
+    }
+
+    public function preview(Request $request): JsonResponse
+    {
+        $this->authorizeCarousel($request);
+
+        $settings = GalleryCarouselSetting::current();
+
+        return response()->json([
+            'settings' => $settings->toAdminArray(),
+            'slides' => $this->builder->preview($settings),
+        ]);
+    }
+
+    public function materialize(Request $request): RedirectResponse|JsonResponse
+    {
+        $this->authorizeCarousel($request);
+
+        $settings = GalleryCarouselSetting::current();
+        $slides = $this->builder->materializeAsManual($settings);
+
+        $payload = $this->builder->preview($settings->fresh());
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Carrossel personalizado a partir da montagem atual.',
+                'settings' => $settings->fresh()->toAdminArray(),
+                'slides' => $payload,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.galeria.carousel')
+            ->with('success', 'Carrossel personalizado a partir da montagem atual.');
     }
 
     public function albumPhotos(Request $request, GalleryAlbum $album): JsonResponse
@@ -43,6 +139,9 @@ class GalleryCarouselController extends Controller
         $this->authorizeCarousel($request);
 
         $selectedIds = GalleryCarouselSlide::query()->pluck('gallery_photo_id')->all();
+        $settings = GalleryCarouselSetting::current();
+        $previewIds = collect($this->builder->preview($settings))->pluck('photo_id')->all();
+        $activeIds = $settings->isManual() ? $selectedIds : $previewIds;
 
         $photos = $album->photos()
             ->orderBy('sort_order')
@@ -51,8 +150,9 @@ class GalleryCarouselController extends Controller
             ->map(fn (GalleryPhoto $photo) => [
                 'id' => $photo->id,
                 'thumb_url' => $photo->thumbUrl(),
+                'image_url' => $photo->displayUrl(),
                 'filename' => $photo->original_filename ?: $photo->basename(),
-                'selected' => in_array($photo->id, $selectedIds, true),
+                'selected' => in_array($photo->id, $activeIds, true),
             ])
             ->values();
 
@@ -71,21 +171,22 @@ class GalleryCarouselController extends Controller
 
         $data = $request->validate([
             'gallery_photo_id' => ['required', 'integer', 'exists:gallery_photos,id'],
+            'position_x' => ['nullable', 'numeric', 'between:0,100'],
+            'position_y' => ['nullable', 'numeric', 'between:0,100'],
+            'zoom' => ['nullable', 'numeric', 'between:1,4'],
         ]);
 
         $photoId = (int) $data['gallery_photo_id'];
+        $settings = GalleryCarouselSetting::current();
+
+        if ($settings->isAuto()) {
+            // Qualquer edição estrutural promove para modo personalizado com o snapshot atual.
+            $this->builder->materializeAsManual($settings);
+            $settings = $settings->fresh();
+        }
 
         if (GalleryCarouselSlide::query()->where('gallery_photo_id', $photoId)->exists()) {
             return $this->carouselResponse($request, 'Esta foto já está no carrossel.', 'error');
-        }
-
-        if (GalleryCarouselSlide::query()->count() >= GalleryCarouselSlide::MAX_SLIDES) {
-            return $this->carouselResponse(
-                $request,
-                'O carrossel já tem o máximo de '.GalleryCarouselSlide::MAX_SLIDES.' fotos.',
-                'error',
-                422
-            );
         }
 
         $maxOrder = (int) GalleryCarouselSlide::query()->max('sort_order');
@@ -93,9 +194,9 @@ class GalleryCarouselController extends Controller
         $slide = GalleryCarouselSlide::create([
             'gallery_photo_id' => $photoId,
             'sort_order' => $maxOrder + 1,
-            'position_x' => 50,
-            'position_y' => 50,
-            'zoom' => 1,
+            'position_x' => GalleryCarouselSlide::clampPosition($data['position_x'] ?? 50),
+            'position_y' => GalleryCarouselSlide::clampPosition($data['position_y'] ?? 50),
+            'zoom' => GalleryCarouselSlide::clampZoom($data['zoom'] ?? 1),
         ]);
 
         $slide->load('photo.album');
@@ -103,13 +204,62 @@ class GalleryCarouselController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => 'Foto adicionada ao carrossel.',
+                'settings' => $settings->fresh()->toAdminArray(),
                 'slide' => $this->slidePayload($slide),
+                'slides' => $this->builder->preview($settings->fresh()),
             ]);
         }
 
         return redirect()
             ->route('admin.galeria.carousel')
             ->with('success', 'Foto adicionada ao carrossel.');
+    }
+
+    public function updateFrame(Request $request): RedirectResponse|JsonResponse
+    {
+        $this->authorizeCarousel($request);
+
+        $data = $request->validate([
+            'gallery_photo_id' => ['required', 'integer', 'exists:gallery_photos,id'],
+            'position_x' => ['nullable', 'numeric', 'between:0,100'],
+            'position_y' => ['nullable', 'numeric', 'between:0,100'],
+            'zoom' => ['nullable', 'numeric', 'between:1,4'],
+        ]);
+
+        $photoId = (int) $data['gallery_photo_id'];
+        $settings = GalleryCarouselSetting::current();
+
+        $slide = GalleryCarouselSlide::query()->where('gallery_photo_id', $photoId)->first();
+
+        if (! $slide) {
+            // Em modo automático, guarda o enquadramento sem forçar personalização.
+            $maxOrder = (int) GalleryCarouselSlide::query()->max('sort_order');
+            $slide = GalleryCarouselSlide::create([
+                'gallery_photo_id' => $photoId,
+                'sort_order' => $maxOrder + 1,
+                'position_x' => GalleryCarouselSlide::clampPosition($data['position_x'] ?? 50),
+                'position_y' => GalleryCarouselSlide::clampPosition($data['position_y'] ?? 50),
+                'zoom' => GalleryCarouselSlide::clampZoom($data['zoom'] ?? 1),
+            ]);
+        } else {
+            $slide->update([
+                'position_x' => GalleryCarouselSlide::clampPosition($data['position_x'] ?? $slide->position_x),
+                'position_y' => GalleryCarouselSlide::clampPosition($data['position_y'] ?? $slide->position_y),
+                'zoom' => GalleryCarouselSlide::clampZoom($data['zoom'] ?? $slide->zoom),
+            ]);
+        }
+
+        $slide->load('photo.album');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Enquadramento atualizado.',
+                'slide' => $this->slidePayload($slide),
+                'slides' => $this->builder->preview($settings),
+            ]);
+        }
+
+        return back()->with('success', 'Enquadramento atualizado.');
     }
 
     public function update(Request $request, GalleryCarouselSlide $slide): RedirectResponse|JsonResponse
@@ -132,6 +282,7 @@ class GalleryCarouselController extends Controller
             return response()->json([
                 'message' => 'Enquadramento atualizado.',
                 'slide' => $this->slidePayload($slide->fresh('photo.album')),
+                'slides' => $this->builder->preview(GalleryCarouselSetting::current()),
             ]);
         }
 
@@ -144,19 +295,38 @@ class GalleryCarouselController extends Controller
 
         $data = $request->validate([
             'order' => ['required', 'array', 'min:1'],
-            'order.*' => ['integer', 'distinct', 'exists:gallery_carousel_slides,id'],
+            'order.*' => ['integer', 'distinct'],
         ]);
 
-        DB::transaction(function () use ($data) {
-            foreach (array_values($data['order']) as $index => $slideId) {
-                GalleryCarouselSlide::query()
-                    ->where('id', $slideId)
-                    ->update(['sort_order' => $index + 1]);
+        $settings = GalleryCarouselSetting::current();
+        if ($settings->isAuto()) {
+            $this->builder->materializeAsManual($settings);
+            $settings = $settings->fresh();
+        }
+
+        // order pode vir como photo_ids (mais estável no preview auto) ou slide ids.
+        $photoIds = array_map('intval', $data['order']);
+        $existing = GalleryCarouselSlide::query()
+            ->whereIn('gallery_photo_id', $photoIds)
+            ->get()
+            ->keyBy('gallery_photo_id');
+
+        DB::transaction(function () use ($photoIds, $existing) {
+            foreach ($photoIds as $index => $photoId) {
+                $slide = $existing->get($photoId);
+                if (! $slide) {
+                    continue;
+                }
+                $slide->update(['sort_order' => $index + 1]);
             }
         });
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Ordem do carrossel atualizada.']);
+            return response()->json([
+                'message' => 'Ordem do carrossel atualizada.',
+                'settings' => $settings->fresh()->toAdminArray(),
+                'slides' => $this->builder->preview($settings->fresh()),
+            ]);
         }
 
         return back()->with('success', 'Ordem do carrossel atualizada.');
@@ -166,10 +336,67 @@ class GalleryCarouselController extends Controller
     {
         $this->authorizeCarousel($request);
 
-        $slide->delete();
+        $settings = GalleryCarouselSetting::current();
+        if ($settings->isAuto()) {
+            // Remover do automático = personalizar sem essa foto.
+            $photoId = $slide->gallery_photo_id;
+            $this->builder->materializeAsManual($settings);
+            GalleryCarouselSlide::query()->where('gallery_photo_id', $photoId)->delete();
+            $settings = $settings->fresh();
+        } else {
+            $slide->delete();
+        }
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Foto removida do carrossel.']);
+            return response()->json([
+                'message' => 'Foto removida do carrossel.',
+                'settings' => $settings->toAdminArray(),
+                'slides' => $this->builder->preview($settings),
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.galeria.carousel')
+            ->with('success', 'Foto removida do carrossel.');
+    }
+
+    public function destroyByPhoto(Request $request, GalleryPhoto $photo): RedirectResponse|JsonResponse
+    {
+        $this->authorizeCarousel($request);
+
+        $settings = GalleryCarouselSetting::current();
+
+        if ($settings->isAuto()) {
+            $items = $this->builder->preview($settings);
+            $remaining = array_values(array_filter(
+                $items,
+                fn (array $item) => (int) $item['photo_id'] !== (int) $photo->id
+            ));
+
+            DB::transaction(function () use ($remaining, $settings) {
+                GalleryCarouselSlide::query()->delete();
+                foreach ($remaining as $index => $item) {
+                    GalleryCarouselSlide::create([
+                        'gallery_photo_id' => (int) $item['photo_id'],
+                        'sort_order' => $index + 1,
+                        'position_x' => $item['position_x'],
+                        'position_y' => $item['position_y'],
+                        'zoom' => $item['zoom'],
+                    ]);
+                }
+                $settings->update(['mode' => GalleryCarouselSetting::MODE_MANUAL]);
+            });
+            $settings = $settings->fresh();
+        } else {
+            GalleryCarouselSlide::query()->where('gallery_photo_id', $photo->id)->delete();
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Foto removida do carrossel.',
+                'settings' => $settings->toAdminArray(),
+                'slides' => $this->builder->preview($settings),
+            ]);
         }
 
         return redirect()
@@ -197,7 +424,7 @@ class GalleryCarouselController extends Controller
         $position = $slide->position();
 
         return [
-            'id' => $slide->id,
+            'slide_id' => $slide->id,
             'photo_id' => $slide->gallery_photo_id,
             'sort_order' => $slide->sort_order,
             'position_x' => $position['x'],
@@ -205,9 +432,14 @@ class GalleryCarouselController extends Controller
             'zoom' => $slide->zoomValue(),
             'object_position' => $slide->objectPositionCss(),
             'crop_style' => $slide->cropStyleCss(),
-            'image_url' => $photo?->displayUrl(),
-            'thumb_url' => $photo?->thumbUrl(),
+            'objectPosition' => $slide->objectPositionCss(),
+            'cropStyle' => $slide->cropStyleCss(),
+            'imageUrl' => $photo?->displayUrl(),
+            'thumbUrl' => $photo?->thumbUrl(),
             'filename' => $photo?->original_filename ?: $photo?->basename(),
+            'eventoId' => $album?->slug,
+            'eventoTitle' => $album?->title,
+            'eventoDate' => $album?->dateShort(),
             'album_title' => $album?->title,
             'album_date' => $album?->dateShort(),
             'album_slug' => $album?->slug,
