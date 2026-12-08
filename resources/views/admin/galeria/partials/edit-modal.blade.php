@@ -70,48 +70,74 @@
                 </div>
             </div>
 
-            <div class="field">
-                <div class="adm-album-publish">
-                    <div>
-                        <strong>Álbum privado</strong>
-                        <span>Link secreto + senha · não aparece na galeria</span>
-                    </div>
-                    <input type="hidden" name="is_private" value="0">
-                    <label class="switch" title="Álbum privado">
-                        <input type="checkbox" id="album-edit-private" name="is_private" value="1">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-            </div>
+            @php
+                $canManagePrivacy = $canManagePrivacy
+                    ?? (auth('admin')->user()?->canManageGalleryAlbumPrivacy() ?? false);
+            @endphp
 
-            <div class="field" id="album-edit-private-fields" hidden>
-                <label for="album-edit-private-password">Senha do álbum</label>
-                <input
-                    type="password"
-                    id="album-edit-private-password"
-                    name="private_password"
-                    class="input"
-                    minlength="4"
-                    maxlength="100"
-                    autocomplete="new-password"
-                    placeholder="Nova senha (mín. 4 caracteres)"
-                >
-                <p class="text-muted" id="album-edit-private-password-hint" style="margin:6px 0 0;font-size:12.5px;"></p>
-
-                <div id="album-edit-private-link-wrap" style="margin-top:12px;" hidden>
-                    <label for="album-edit-private-link">Link privado</label>
-                    <div style="display:flex;gap:8px;align-items:center;">
-                        <input type="text" id="album-edit-private-link" class="input" readonly value="">
-                        <button type="button" class="btn btn-secondary" id="album-edit-copy-link" title="Copiar link">
-                            <i class="bi bi-clipboard"></i>
-                        </button>
+            @if ($canManagePrivacy)
+                <div class="field" id="album-edit-private-toggle-field">
+                    <div class="adm-album-publish">
+                        <div>
+                            <strong>Álbum privado</strong>
+                            <span>Link secreto + senha · não aparece na galeria</span>
+                        </div>
+                        <input type="hidden" name="is_private" value="0">
+                        <label class="switch" title="Álbum privado">
+                            <input type="checkbox" id="album-edit-private" name="is_private" value="1">
+                            <span class="slider"></span>
+                        </label>
                     </div>
-                    <label class="adm-check" style="margin-top:10px;display:flex;gap:8px;align-items:flex-start;">
-                        <input type="checkbox" name="regenerate_private_token" value="1" id="album-edit-regen-token">
-                        <span>Gerar um novo link (o anterior deixa de funcionar)</span>
-                    </label>
                 </div>
-            </div>
+
+                <div class="field" id="album-edit-private-fields" hidden>
+                    <label for="album-edit-private-password">Senha do álbum</label>
+                    <input
+                        type="password"
+                        id="album-edit-private-password"
+                        name="private_password"
+                        class="input"
+                        minlength="4"
+                        maxlength="100"
+                        autocomplete="new-password"
+                        placeholder="Nova senha (mín. 4 caracteres)"
+                    >
+                    <p class="text-muted" id="album-edit-private-password-hint" style="margin:6px 0 0;font-size:12.5px;"></p>
+
+                    <div id="album-edit-private-link-wrap" style="margin-top:12px;" hidden>
+                        <label for="album-edit-private-link">Link privado</label>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <input type="text" id="album-edit-private-link" class="input" readonly value="">
+                            <button type="button" class="btn btn-secondary" id="album-edit-copy-link" title="Copiar link">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
+                        <label class="adm-check" style="margin-top:10px;display:flex;gap:8px;align-items:flex-start;">
+                            <input type="checkbox" name="regenerate_private_token" value="1" id="album-edit-regen-token">
+                            <span>Gerar um novo link (o anterior deixa de funcionar)</span>
+                        </label>
+                    </div>
+                </div>
+            @else
+                <input type="hidden" name="is_private" id="album-edit-private-locked" value="0">
+                <div class="field" id="album-edit-private-readonly" hidden>
+                    <div class="adm-album-publish is-disabled">
+                        <div>
+                            <strong>Álbum privado</strong>
+                            <span>Somente admin, super admin ou líder de fotografia podem alterar a privacidade e a senha.</span>
+                        </div>
+                    </div>
+                    <div id="album-edit-private-link-wrap-readonly" style="margin-top:12px;" hidden>
+                        <label for="album-edit-private-link-readonly">Link privado</label>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <input type="text" id="album-edit-private-link-readonly" class="input" readonly value="">
+                            <button type="button" class="btn btn-secondary" id="album-edit-copy-link-readonly" title="Copiar link">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
 
             <div class="field">
                 <label for="album-edit-description">Descrição</label>
@@ -136,17 +162,36 @@
 
 @push('scripts')
 <script>
+    function admCopyText(input) {
+        if (!input || !input.value) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(input.value).then(function () {
+                if (typeof window.admToast === 'function') window.admToast('Link copiado.', 'success');
+            }).catch(function () {
+                input.select();
+                document.execCommand('copy');
+            });
+        } else {
+            input.select();
+            document.execCommand('copy');
+        }
+    }
+
     function admSyncAlbumEditPrivacy() {
-        var isPrivate = document.getElementById('album-edit-private').checked;
+        var privateToggle = document.getElementById('album-edit-private');
+        if (!privateToggle) return;
+
+        var isPrivate = privateToggle.checked;
         var published = document.getElementById('album-edit-published');
         var publishField = document.getElementById('album-edit-publish-field');
         var publishRow = document.getElementById('album-edit-publish-row');
         var fields = document.getElementById('album-edit-private-fields');
         var password = document.getElementById('album-edit-private-password');
         var hint = document.getElementById('album-edit-private-password-hint');
+        var regen = document.getElementById('album-edit-regen-token');
         var hasPassword = document.getElementById('album-edit-form').dataset.hasPrivatePassword === '1';
 
-        fields.hidden = !isPrivate;
+        if (fields) fields.hidden = !isPrivate;
         if (publishField) {
             publishField.hidden = !!isPrivate;
             if (publishField.parentElement) {
@@ -155,24 +200,32 @@
         }
 
         if (isPrivate) {
-            published.checked = false;
-            published.disabled = true;
+            if (published) {
+                published.checked = false;
+                published.disabled = true;
+            }
             if (publishRow) publishRow.classList.add('is-disabled');
-            password.required = !hasPassword;
-            password.disabled = false;
-            password.readOnly = false;
-            password.placeholder = hasPassword
-                ? 'Nova senha (deixe em branco para manter a atual)'
-                : 'Defina a senha (mín. 4 caracteres)';
-            hint.textContent = hasPassword
-                ? 'Para trocar a senha, digite a nova abaixo e salve.'
-                : 'Obrigatória para liberar o link privado.';
+            if (password) {
+                password.required = !hasPassword;
+                password.disabled = false;
+                password.readOnly = false;
+                password.placeholder = hasPassword
+                    ? 'Nova senha (deixe em branco para manter a atual)'
+                    : 'Defina a senha (mín. 4 caracteres)';
+            }
+            if (hint) {
+                hint.textContent = hasPassword
+                    ? 'Para trocar a senha, digite a nova abaixo e salve.'
+                    : 'Obrigatória para liberar o link privado.';
+            }
         } else {
-            published.disabled = false;
+            if (published) published.disabled = false;
             if (publishRow) publishRow.classList.remove('is-disabled');
-            password.required = false;
-            password.value = '';
-            document.getElementById('album-edit-regen-token').checked = false;
+            if (password) {
+                password.required = false;
+                password.value = '';
+            }
+            if (regen) regen.checked = false;
         }
     }
 
@@ -185,6 +238,13 @@
         var hasPassword = values.has_private_password !== undefined
             ? values.has_private_password
             : data.albumHasPrivatePassword === '1';
+        var privateToggle = document.getElementById('album-edit-private');
+        var password = document.getElementById('album-edit-private-password');
+        var regen = document.getElementById('album-edit-regen-token');
+        var locked = document.getElementById('album-edit-private-locked');
+        var readonlyBox = document.getElementById('album-edit-private-readonly');
+        var publishField = document.getElementById('album-edit-publish-field');
+        var published = document.getElementById('album-edit-published');
 
         form.setAttribute('action', data.action);
         form.dataset.hasPrivatePassword = hasPassword ? '1' : '0';
@@ -192,24 +252,55 @@
         document.getElementById('album-edit-title-input').value = values.title !== undefined ? values.title : data.albumTitle;
         document.getElementById('album-edit-event-date').value = values.event_date !== undefined ? values.event_date : data.albumDate;
         document.getElementById('album-edit-description').value = values.description !== undefined ? values.description : data.albumDescription;
-        document.getElementById('album-edit-published').checked = values.is_published !== undefined
+        published.checked = values.is_published !== undefined
             ? values.is_published
             : data.albumPublished === '1';
-        document.getElementById('album-edit-private').checked = !!isPrivate;
-        document.getElementById('album-edit-private-password').value = '';
-        document.getElementById('album-edit-regen-token').checked = false;
 
-        var linkWrap = document.getElementById('album-edit-private-link-wrap');
-        var linkInput = document.getElementById('album-edit-private-link');
-        if (privateUrl) {
-            linkWrap.hidden = false;
-            linkInput.value = privateUrl;
+        if (privateToggle) {
+            privateToggle.checked = !!isPrivate;
+            if (password) password.value = '';
+            if (regen) regen.checked = false;
+
+            var linkWrap = document.getElementById('album-edit-private-link-wrap');
+            var linkInput = document.getElementById('album-edit-private-link');
+            if (linkWrap && linkInput) {
+                if (privateUrl) {
+                    linkWrap.hidden = false;
+                    linkInput.value = privateUrl;
+                } else {
+                    linkWrap.hidden = true;
+                    linkInput.value = '';
+                }
+            }
+            admSyncAlbumEditPrivacy();
         } else {
-            linkWrap.hidden = true;
-            linkInput.value = '';
+            if (locked) locked.value = isPrivate ? '1' : '0';
+            if (readonlyBox) readonlyBox.hidden = !isPrivate;
+            if (publishField) {
+                publishField.hidden = !!isPrivate;
+                if (publishField.parentElement) {
+                    publishField.parentElement.classList.toggle('is-single', !!isPrivate);
+                }
+            }
+            if (isPrivate && published) {
+                published.checked = false;
+                published.disabled = true;
+            } else if (published) {
+                published.disabled = false;
+            }
+            var readonlyLinkWrap = document.getElementById('album-edit-private-link-wrap-readonly');
+            var readonlyLink = document.getElementById('album-edit-private-link-readonly');
+            if (readonlyLinkWrap && readonlyLink) {
+                if (isPrivate && privateUrl) {
+                    readonlyLinkWrap.hidden = false;
+                    readonlyLink.value = privateUrl;
+                } else {
+                    readonlyLinkWrap.hidden = true;
+                    readonlyLink.value = '';
+                }
+            }
         }
 
-        admSyncAlbumEditPrivacy();
         admOpenDialog('album-edit-modal');
         requestAnimationFrame(function () {
             document.getElementById('album-edit-title-input').focus();
@@ -221,22 +312,22 @@
         if (trigger) admOpenAlbumEditModal(trigger, overrides);
     }
 
-    document.getElementById('album-edit-private').addEventListener('change', admSyncAlbumEditPrivacy);
-    document.getElementById('album-edit-copy-link').addEventListener('click', function () {
-        var input = document.getElementById('album-edit-private-link');
-        if (!input.value) return;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(input.value).then(function () {
-                if (typeof window.admToast === 'function') window.admToast('Link copiado.', 'success');
-            }).catch(function () {
-                input.select();
-                document.execCommand('copy');
-            });
-        } else {
-            input.select();
-            document.execCommand('copy');
-        }
-    });
+    var albumEditPrivate = document.getElementById('album-edit-private');
+    if (albumEditPrivate) {
+        albumEditPrivate.addEventListener('change', admSyncAlbumEditPrivacy);
+    }
+    var albumEditCopyLink = document.getElementById('album-edit-copy-link');
+    if (albumEditCopyLink) {
+        albumEditCopyLink.addEventListener('click', function () {
+            admCopyText(document.getElementById('album-edit-private-link'));
+        });
+    }
+    var albumEditCopyLinkReadonly = document.getElementById('album-edit-copy-link-readonly');
+    if (albumEditCopyLinkReadonly) {
+        albumEditCopyLinkReadonly.addEventListener('click', function () {
+            admCopyText(document.getElementById('album-edit-private-link-readonly'));
+        });
+    }
 
     @if ($albumEditReopen)
     document.addEventListener('DOMContentLoaded', function () {

@@ -393,10 +393,28 @@ class User extends Authenticatable
 
     /**
      * Definir fotos e enquadramento do carrossel público da galeria.
+     * Somente super admin, admin e líder de fotografia.
      */
     public function canManageGalleryCarousel(): bool
     {
-        return $this->canManageGalleryAlbums();
+        return $this->hasAnyRoleName([
+            'super_admin',
+            'admin',
+            'fotografia_lider',
+        ]);
+    }
+
+    /**
+     * Criar/editar álbum privado, senha e remover privacidade:
+     * super admin, admin e líder de fotografia.
+     */
+    public function canManageGalleryAlbumPrivacy(): bool
+    {
+        return $this->hasAnyRoleName([
+            'super_admin',
+            'admin',
+            'fotografia_lider',
+        ]);
     }
 
     /**

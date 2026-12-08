@@ -6,6 +6,7 @@
     $canCreateAlbums = $authUser && $authUser->canCreateGalleryAlbums();
     $canDeleteAlbums = $authUser && $authUser->canManageGalleryAlbums();
     $canMergeAlbums = $authUser && $authUser->canMergeGalleryAlbums();
+    $canManagePrivacy = $authUser && $authUser->canManageGalleryAlbumPrivacy();
     $mergeAlbums = $mergeAlbums ?? collect();
     $openCreateAlbum = $canCreateAlbums && (request()->boolean('novo') || ($errors->any() && old('_form') === 'create'));
     $openMergeAlbum = $canMergeAlbums && ($errors->any() && old('_form') === 'merge');
@@ -195,7 +196,6 @@
                         <div class="adm-album-publish" id="album-create-publish-row">
                             <div>
                                 <strong>Visível no site</strong>
-                                <span>Aparece na galeria pública</span>
                             </div>
                             <input type="hidden" name="is_published" value="0">
                             <label class="switch" title="Publicar álbum">
@@ -206,34 +206,38 @@
                     </div>
                 </div>
 
-                <div class="field">
-                    <div class="adm-album-publish">
-                        <div>
-                            <strong>Álbum privado</strong>
-                            <span>Link secreto + senha · não aparece na galeria</span>
+                @if (!empty($canManagePrivacy))
+                    <div class="field">
+                        <div class="adm-album-publish">
+                            <div>
+                                <strong>Álbum privado</strong>
+                                <span>Link secreto + senha · não aparece na galeria</span>
+                            </div>
+                            <input type="hidden" name="is_private" value="0">
+                            <label class="switch" title="Álbum privado">
+                                <input type="checkbox" id="album-create-private" name="is_private" value="1" {{ $createOld('is_private') == '1' ? 'checked' : '' }}>
+                                <span class="slider"></span>
+                            </label>
                         </div>
-                        <input type="hidden" name="is_private" value="0">
-                        <label class="switch" title="Álbum privado">
-                            <input type="checkbox" id="album-create-private" name="is_private" value="1" {{ $createOld('is_private') == '1' ? 'checked' : '' }}>
-                            <span class="slider"></span>
-                        </label>
                     </div>
-                </div>
 
-                <div class="field" id="album-create-private-fields" @if ($createOld('is_private') != '1') hidden @endif>
-                    <label for="album-create-private-password">Senha do álbum <span class="req">*</span></label>
-                    <input
-                        type="password"
-                        id="album-create-private-password"
-                        name="private_password"
-                        class="input {{ $createError('private_password') ? 'has-error' : '' }}"
-                        minlength="4"
-                        maxlength="100"
-                        autocomplete="new-password"
-                        placeholder="Mínimo 4 caracteres"
-                        @if ($createOld('is_private') == '1') required @endif
-                    >
-                </div>
+                    <div class="field" id="album-create-private-fields" @if ($createOld('is_private') != '1') hidden @endif>
+                        <label for="album-create-private-password">Senha do álbum <span class="req">*</span></label>
+                        <input
+                            type="password"
+                            id="album-create-private-password"
+                            name="private_password"
+                            class="input {{ $createError('private_password') ? 'has-error' : '' }}"
+                            minlength="4"
+                            maxlength="100"
+                            autocomplete="new-password"
+                            placeholder="Mínimo 4 caracteres"
+                            @if ($createOld('is_private') == '1') required @endif
+                        >
+                    </div>
+                @else
+                    <input type="hidden" name="is_private" value="0">
+                @endif
 
                 <div class="field">
                     <label for="album-description">Descrição</label>
@@ -413,7 +417,8 @@
         var publishField = publishRow ? publishRow.closest('.field') : null;
         var fields = document.getElementById('album-create-private-fields');
         var password = document.getElementById('album-create-private-password');
-        if (!isPrivate || !published || !fields || !password) return;
+        if (!isPrivate) return;
+        if (!published || !fields || !password) return;
 
         var on = isPrivate.checked;
         fields.hidden = !on;

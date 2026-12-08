@@ -740,21 +740,53 @@ dialog.adm-dialog.adm-dialog--album::backdrop {
 .adm-album-modal-body .form-row > .field {
     min-width: 0;
 }
+/* Data do evento e Publicação: mesma altura e alinhamento */
+.adm-album-modal-body .form-row > .field > .input,
+.adm-album-modal-body .form-row > .field > .adm-album-publish {
+    height: 42px;
+    min-height: 42px;
+    max-height: 42px;
+    box-sizing: border-box;
+    border-radius: 9px;
+}
+.adm-album-modal-body .form-row > .field > .input {
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: 40px;
+}
+.adm-album-modal-body .form-row > .field > .adm-album-publish {
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 14px;
+    padding-right: 14px;
+}
 .adm-album-publish {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    min-height: 46px;
+    min-height: 42px;
     box-sizing: border-box;
     padding: 10px 14px;
     border: 1px solid var(--adm-border);
-    border-radius: 12px;
+    border-radius: 9px;
     background: linear-gradient(180deg, #f8fafc, #fff);
 }
 .adm-album-publish.is-disabled {
     opacity: 0.55;
     pointer-events: none;
+}
+.adm-album-private-link {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    margin-bottom: 18px;
+}
+.adm-album-private-link .input {
+    flex: 1;
+    min-width: 220px;
 }
 .adm-album-publish strong {
     display: block;
@@ -1595,16 +1627,39 @@ dialog.adm-dialog.adm-dialog--user::backdrop {
 }
 dialog.adm-dialog.adm-dialog--album-transfer {
     width: min(560px, 94vw);
-    overflow: visible;
+    max-height: min(92vh, 900px);
+    overflow: hidden;
+    padding: 0;
+}
+dialog.adm-dialog.adm-dialog--album-transfer[open] {
+    display: flex;
+    flex-direction: column;
+}
+dialog.adm-dialog.adm-dialog--album-transfer[open] > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+}
+.adm-dialog--album-transfer .adm-album-modal-head,
+.adm-dialog--album-transfer .adm-album-modal-foot {
+    flex: 0 0 auto;
 }
 .adm-dialog--album-transfer .adm-album-modal-body {
-    overflow: visible;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     gap: 20px;
     padding: 20px 22px 12px;
 }
 .adm-dialog--album-transfer .adm-album-modal-foot {
     border-radius: 0 0 18px 18px;
-    margin-top: 4px;
+    margin-top: 0;
 }
 .gal-transfer-new {
     display: grid;
@@ -1620,17 +1675,24 @@ dialog.adm-dialog.adm-dialog--album-transfer {
     align-items: end;
 }
 .gal-transfer-new .form-row .adm-album-publish {
-    height: 46px;
-    min-height: 46px;
+    height: 42px;
+    min-height: 42px;
+    max-height: 42px;
     padding: 0 14px;
 }
 .gal-transfer-new > .field > .adm-album-publish {
     height: auto;
     min-height: 56px;
+    max-height: none;
     padding: 12px 14px;
 }
-.gal-transfer-new .input {
-    min-height: 46px;
+.gal-transfer-new .form-row .input {
+    height: 42px;
+    min-height: 42px;
+    max-height: 42px;
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: 40px;
     box-sizing: border-box;
 }
 .gal-transfer-options {

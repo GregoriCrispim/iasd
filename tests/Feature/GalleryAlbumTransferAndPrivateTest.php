@@ -195,4 +195,68 @@ class GalleryAlbumTransferAndPrivateTest extends TestCase
         $this->assertNotEmpty($album->private_token);
         $this->assertTrue($album->checkPrivatePassword('chave123'));
     }
+
+    public function test_colaborador_cannot_disable_private_album_or_change_password(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $colaborador = $this->userWithRole('fotografia_colaborador');
+
+        $album = GalleryAlbum::create([
+            'title' => 'Privado do colaborador',
+            'slug' => 'privado-colab-'.uniqid(),
+            'is_published' => false,
+            'is_private' => true,
+            'private_token' => 'tokencolab123456789012345678901234567890',
+            'created_by' => $colaborador->id,
+        ]);
+        $album->setPrivatePassword('antiga123');
+        $album->save();
+
+        $this->actingAs($colaborador, 'admin')
+            ->put(route('admin.galeria.update', $album), [
+                '_form' => 'edit',
+                '_album_id' => $album->id,
+                'title' => 'Privado do colaborador',
+                'is_published' => '1',
+                'is_private' => '0',
+                'private_password' => 'nova4567',
+            ])
+            ->assertRedirect();
+
+        $album->refresh();
+        $this->assertTrue($album->is_private);
+        $this->assertFalse($album->is_published);
+        $this->assertTrue($album->checkPrivatePassword('antiga123'));
+        $this->assertFalse($album->checkPrivatePassword('nova4567'));
+    }
+
+    public function test_fotografia_lider_can_update_private_password(): void
+    {
+        $lider = $this->userWithRole('fotografia_lider');
+        $album = GalleryAlbum::create([
+            'title' => 'Privado do líder',
+            'slug' => 'privado-lider-'.uniqid(),
+            'is_published' => false,
+            'is_private' => true,
+            'private_token' => 'tokenlider123456789012345678901234567890',
+            'created_by' => $lider->id,
+        ]);
+        $album->setPrivatePassword('antiga123');
+        $album->save();
+
+        $this->actingAs($lider, 'admin')
+            ->put(route('admin.galeria.update', $album), [
+                '_form' => 'edit',
+                '_album_id' => $album->id,
+                'title' => 'Privado do líder',
+                'is_published' => '0',
+                'is_private' => '1',
+                'private_password' => 'nova4567',
+            ])
+            ->assertRedirect();
+
+        $album->refresh();
+        $this->assertTrue($album->is_private);
+        $this->assertTrue($album->checkPrivatePassword('nova4567'));
+    }
 }

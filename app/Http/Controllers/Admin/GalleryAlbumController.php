@@ -72,7 +72,7 @@ class GalleryAlbumController extends Controller
 
         $eventDate = isset($data['event_date']) ? Carbon::parse($data['event_date']) : null;
 
-        $visibility = $this->resolveAlbumVisibility($request);
+        $visibility = $this->resolveAlbumVisibility($request, null, $user);
         $album = new GalleryAlbum([
             'title' => $data['title'],
             'slug' => GalleryAlbum::makeSlug($data['title'], $eventDate),
@@ -84,6 +84,9 @@ class GalleryAlbumController extends Controller
         ]);
 
         if ($visibility['is_private']) {
+            if (! $user->canManageGalleryAlbumPrivacy()) {
+                abort(403);
+            }
             $album->private_token = GalleryAlbum::generatePrivateToken();
             $album->setPrivatePassword((string) ($data['private_password'] ?? ''));
         }
@@ -132,6 +135,7 @@ class GalleryAlbumController extends Controller
             'canTransfer' => $canTransfer,
             'transferAlbums' => $transferAlbums,
             'canCreateAlbum' => $user && $user->canCreateGalleryAlbums(),
+            'canManagePrivacy' => $user && $user->canManageGalleryAlbumPrivacy(),
         ]);
     }
 
@@ -152,7 +156,10 @@ class GalleryAlbumController extends Controller
         $titleChanged = $album->title !== $data['title'];
         $dateChanged = ($album->event_date?->format('Y-m-d') ?? null) !== ($data['event_date'] ?? null);
 
-        $visibility = $this->resolveAlbumVisibility($request, $album);
+        /** @var User $user */
+        $user = $request->user();
+        $canManagePrivacy = $user->canManageGalleryAlbumPrivacy();
+        $visibility = $this->resolveAlbumVisibility($request, $album, $user);
 
         $payload = [
             'title' => $data['title'],
@@ -166,23 +173,25 @@ class GalleryAlbumController extends Controller
             $payload['slug'] = GalleryAlbum::makeSlug($data['title'], $eventDate, $album->id);
         }
 
-        if ($visibility['is_private']) {
-            $payload['private_token'] = $album->private_token ?: GalleryAlbum::generatePrivateToken();
-            if (! empty($data['private_password'])) {
-                $album->setPrivatePassword((string) $data['private_password']);
-                $payload['private_password'] = $album->private_password;
-            } elseif (! $album->private_password) {
-                throw ValidationException::withMessages([
-                    'private_password' => 'Defina uma senha para o álbum privado.',
-                ]);
+        if ($canManagePrivacy) {
+            if ($visibility['is_private']) {
+                $payload['private_token'] = $album->private_token ?: GalleryAlbum::generatePrivateToken();
+                if (! empty($data['private_password'])) {
+                    $album->setPrivatePassword((string) $data['private_password']);
+                    $payload['private_password'] = $album->private_password;
+                } elseif (! $album->private_password) {
+                    throw ValidationException::withMessages([
+                        'private_password' => 'Defina uma senha para o álbum privado.',
+                    ]);
+                }
+            } else {
+                $payload['private_token'] = null;
+                $payload['private_password'] = null;
             }
-        } else {
-            $payload['private_token'] = null;
-            $payload['private_password'] = null;
-        }
 
-        if (! empty($data['regenerate_private_token']) && $visibility['is_private']) {
-            $payload['private_token'] = GalleryAlbum::generatePrivateToken();
+            if (! empty($data['regenerate_private_token']) && $visibility['is_private']) {
+                $payload['private_token'] = GalleryAlbum::generatePrivateToken();
+            }
         }
 
         $album->update($payload);
@@ -349,7 +358,7 @@ class GalleryAlbumController extends Controller
                     abort(403);
                 }
 
-                $visibility = $this->resolveNewAlbumVisibility($request);
+                $visibility = $this->resolveNewAlbumVisibility($request, $user);
                 $eventDate = isset($data['new_album_event_date'])
                     ? Carbon::parse($data['new_album_event_date'])
                     : null;
@@ -640,8 +649,11 @@ class GalleryAlbumController extends Controller
      */
     protected function validateAlbum(Request $request, ?GalleryAlbum $album = null): array
     {
-        $isPrivate = $this->albumIsPrivate($request);
-        $needsPassword = $isPrivate && (! $album || ! $album->private_password);
+        /** @var User|null $user */
+        $user = $request->user();
+        $canManagePrivacy = $user && $user->canManageGalleryAlbumPrivacy();
+        $wantsPrivate = $canManagePrivacy && $this->albumIsPrivate($request);
+        $needsPassword = $wantsPrivate && (! $album || ! $album->private_password);
 
         return $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -671,11 +683,29 @@ class GalleryAlbumController extends Controller
 
     /**
      * Resolve publicação vs privado. Privado nunca aparece na listagem pública.
+     * Sem permissão de privacidade, mantém o estado atual do álbum (ou público/rascunho na criação).
      *
      * @return array{is_published: bool, is_private: bool}
      */
-    protected function resolveAlbumVisibility(Request $request, ?GalleryAlbum $album = null): array
+    protected function resolveAlbumVisibility(Request $request, ?GalleryAlbum $album = null, ?User $user = null): array
     {
+        $user ??= $request->user();
+        $canManagePrivacy = $user && $user->canManageGalleryAlbumPrivacy();
+
+        if (! $canManagePrivacy) {
+            if ($album) {
+                return [
+                    'is_published' => $album->is_private ? false : $this->albumIsPublished($request),
+                    'is_private' => (bool) $album->is_private,
+                ];
+            }
+
+            return [
+                'is_published' => $this->albumIsPublished($request),
+                'is_private' => false,
+            ];
+        }
+
         $isPrivate = $this->albumIsPrivate($request);
         $isPublished = $this->albumIsPublished($request);
 
@@ -689,9 +719,11 @@ class GalleryAlbumController extends Controller
     /**
      * @return array{is_published: bool, is_private: bool}
      */
-    protected function resolveNewAlbumVisibility(Request $request): array
+    protected function resolveNewAlbumVisibility(Request $request, ?User $user = null): array
     {
-        $isPrivate = $this->requestFlagTrue($request->input('new_album_is_private'));
+        $user ??= $request->user();
+        $canManagePrivacy = $user && $user->canManageGalleryAlbumPrivacy();
+        $isPrivate = $canManagePrivacy && $this->requestFlagTrue($request->input('new_album_is_private'));
         $isPublished = $this->requestFlagTrue($request->input('new_album_is_published'));
 
         if ($isPrivate) {

@@ -56,8 +56,8 @@
             </p>
 
             @if ($album->is_private && $album->privateUrl())
-                <div class="adm-album-private-link" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
-                    <input type="text" class="input" readonly value="{{ $album->privateUrl() }}" id="galPrivateLink" style="flex:1;min-width:220px;">
+                <div class="adm-album-private-link">
+                    <input type="text" class="input" readonly value="{{ $album->privateUrl() }}" id="galPrivateLink">
                     <button type="button" class="btn btn-secondary btn-sm" id="galCopyPrivateLink" title="Copiar link">
                         <i class="bi bi-clipboard"></i> Copiar link
                     </button>
@@ -287,25 +287,29 @@
                             </div>
                         </div>
 
-                        <div class="field">
-                            <label for="galTransferNewPrivate">Privacidade</label>
-                            <div class="adm-album-publish">
-                                <div>
-                                    <strong>Álbum privado</strong>
-                                    <span>Link + senha · não aparece na galeria</span>
+                        @if (!empty($canManagePrivacy))
+                            <div class="field">
+                                <label for="galTransferNewPrivate">Privacidade</label>
+                                <div class="adm-album-publish">
+                                    <div>
+                                        <strong>Álbum privado</strong>
+                                        <span>Link + senha · não aparece na galeria</span>
+                                    </div>
+                                    <input type="hidden" name="new_album_is_private" value="0">
+                                    <label class="switch" title="Álbum privado">
+                                        <input type="checkbox" id="galTransferNewPrivate" name="new_album_is_private" value="1">
+                                        <span class="slider"></span>
+                                    </label>
                                 </div>
-                                <input type="hidden" name="new_album_is_private" value="0">
-                                <label class="switch" title="Álbum privado">
-                                    <input type="checkbox" id="galTransferNewPrivate" name="new_album_is_private" value="1">
-                                    <span class="slider"></span>
-                                </label>
                             </div>
-                        </div>
 
-                        <div class="field" id="galTransferNewPrivatePasswordWrap" hidden>
-                            <label for="galTransferNewPassword">Senha <span class="req">*</span></label>
-                            <input type="password" id="galTransferNewPassword" name="new_album_private_password" class="input" minlength="4" maxlength="100" autocomplete="new-password" placeholder="Mínimo 4 caracteres">
-                        </div>
+                            <div class="field" id="galTransferNewPrivatePasswordWrap" hidden>
+                                <label for="galTransferNewPassword">Senha <span class="req">*</span></label>
+                                <input type="password" id="galTransferNewPassword" name="new_album_private_password" class="input" minlength="4" maxlength="100" autocomplete="new-password" placeholder="Mínimo 4 caracteres">
+                            </div>
+                        @else
+                            <input type="hidden" name="new_album_is_private" value="0">
+                        @endif
                     </div>
                 </div>
 
