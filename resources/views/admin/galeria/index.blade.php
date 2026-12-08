@@ -88,7 +88,9 @@
                             <td class="text-muted nowrap text-center">{{ $album->dateShort() ?? '—' }}</td>
                             <td class="text-center">{{ $album->photos_count }}</td>
                             <td class="text-center">
-                                @if ($album->is_published)
+                                @if ($album->is_private)
+                                    <span class="badge" style="background:#f3e8ff;color:#6b21a8;">Privado</span>
+                                @elseif ($album->is_published)
                                     <span class="badge" style="background:#e6f4ea;color:#137333;">Publicado</span>
                                 @else
                                     <span class="badge" style="background:#f1f3f4;color:#5f6368;">Rascunho</span>
@@ -110,6 +112,9 @@
                                             data-album-date="{{ $album->event_date?->format('Y-m-d') }}"
                                             data-album-description="{{ $album->description }}"
                                             data-album-published="{{ $album->is_published ? '1' : '0' }}"
+                                            data-album-private="{{ $album->is_private ? '1' : '0' }}"
+                                            data-album-has-private-password="{{ $album->private_password ? '1' : '0' }}"
+                                            data-album-private-url="{{ $album->privateUrl() ?? '' }}"
                                             onclick="admOpenAlbumEditModal(this)"
                                         ><i class="bi bi-pencil"></i></button>
                                     @endif
@@ -174,7 +179,7 @@
                     >
                 </div>
 
-                <div class="form-row">
+                    <div class="form-row">
                     <div class="field">
                         <label for="album-event-date">Data do evento</label>
                         <input
@@ -187,18 +192,47 @@
                     </div>
                     <div class="field">
                         <label>Publicação</label>
-                        <div class="adm-album-publish">
+                        <div class="adm-album-publish" id="album-create-publish-row">
                             <div>
                                 <strong>Visível no site</strong>
                                 <span>Aparece na galeria pública</span>
                             </div>
                             <input type="hidden" name="is_published" value="0">
                             <label class="switch" title="Publicar álbum">
-                                <input type="checkbox" name="is_published" value="1" {{ $createOld('is_published', '1') == '1' ? 'checked' : '' }}>
+                                <input type="checkbox" id="album-create-published" name="is_published" value="1" {{ $createOld('is_published', '1') == '1' ? 'checked' : '' }}>
                                 <span class="slider"></span>
                             </label>
                         </div>
                     </div>
+                </div>
+
+                <div class="field">
+                    <div class="adm-album-publish">
+                        <div>
+                            <strong>Álbum privado</strong>
+                            <span>Link secreto + senha · não aparece na galeria</span>
+                        </div>
+                        <input type="hidden" name="is_private" value="0">
+                        <label class="switch" title="Álbum privado">
+                            <input type="checkbox" id="album-create-private" name="is_private" value="1" {{ $createOld('is_private') == '1' ? 'checked' : '' }}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="field" id="album-create-private-fields" @if ($createOld('is_private') != '1') hidden @endif>
+                    <label for="album-create-private-password">Senha do álbum <span class="req">*</span></label>
+                    <input
+                        type="password"
+                        id="album-create-private-password"
+                        name="private_password"
+                        class="input {{ $createError('private_password') ? 'has-error' : '' }}"
+                        minlength="4"
+                        maxlength="100"
+                        autocomplete="new-password"
+                        placeholder="Mínimo 4 caracteres"
+                        @if ($createOld('is_private') == '1') required @endif
+                    >
                 </div>
 
                 <div class="field">
@@ -372,6 +406,35 @@
 
 @push('scripts')
 <script>
+    function admSyncAlbumCreatePrivacy() {
+        var isPrivate = document.getElementById('album-create-private');
+        var published = document.getElementById('album-create-published');
+        var publishRow = document.getElementById('album-create-publish-row');
+        var publishField = publishRow ? publishRow.closest('.field') : null;
+        var fields = document.getElementById('album-create-private-fields');
+        var password = document.getElementById('album-create-private-password');
+        if (!isPrivate || !published || !fields || !password) return;
+
+        var on = isPrivate.checked;
+        fields.hidden = !on;
+        password.required = on;
+        if (publishField) {
+            publishField.hidden = on;
+            if (publishField.parentElement) {
+                publishField.parentElement.classList.toggle('is-single', on);
+            }
+        }
+        if (on) {
+            published.checked = false;
+            published.disabled = true;
+            if (publishRow) publishRow.classList.add('is-disabled');
+        } else {
+            published.disabled = false;
+            if (publishRow) publishRow.classList.remove('is-disabled');
+            password.value = '';
+        }
+    }
+
     function admOpenAlbumCreateModal(keepValues) {
         if (!keepValues) {
             var form = document.getElementById('album-create-form');
@@ -383,14 +446,26 @@
                 now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
                 date.value = now.toISOString().slice(0, 10);
             }
+
+            var published = document.getElementById('album-create-published');
+            if (published) published.checked = true;
         }
 
+        admSyncAlbumCreatePrivacy();
         admOpenDialog('album-create-modal');
         requestAnimationFrame(function () {
             var title = document.getElementById('album-title');
             if (title) title.focus();
         });
     }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var createPrivate = document.getElementById('album-create-private');
+        if (createPrivate) {
+            createPrivate.addEventListener('change', admSyncAlbumCreatePrivacy);
+            admSyncAlbumCreatePrivacy();
+        }
+    });
 
     function admNormalizeSearch(value) {
         return String(value || '')

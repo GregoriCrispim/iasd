@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class GalleryAlbum extends Model
@@ -17,8 +18,15 @@ class GalleryAlbum extends Model
         'event_date',
         'description',
         'is_published',
+        'is_private',
+        'private_token',
+        'private_password',
         'cover_photo_id',
         'created_by',
+    ];
+
+    protected $hidden = [
+        'private_password',
     ];
 
     protected function casts(): array
@@ -26,6 +34,7 @@ class GalleryAlbum extends Model
         return [
             'event_date' => 'date',
             'is_published' => 'boolean',
+            'is_private' => 'boolean',
         ];
     }
 
@@ -51,7 +60,65 @@ class GalleryAlbum extends Model
 
     public function scopePublished(Builder $query): Builder
     {
-        return $query->where('is_published', true);
+        return $query
+            ->where('is_published', true)
+            ->where('is_private', false);
+    }
+
+    /**
+     * Álbum listado na galeria pública (não rascunho e não privado).
+     */
+    public function isListedPublicly(): bool
+    {
+        return (bool) $this->is_published && ! (bool) $this->is_private;
+    }
+
+    public function isPasswordProtected(): bool
+    {
+        return (bool) $this->is_private
+            && is_string($this->private_token)
+            && $this->private_token !== ''
+            && is_string($this->private_password)
+            && $this->private_password !== '';
+    }
+
+    public function privateSessionKey(): string
+    {
+        return 'gallery_private_unlocked.'.$this->id;
+    }
+
+    public function privateUrl(): ?string
+    {
+        if (! $this->is_private || ! is_string($this->private_token) || $this->private_token === '') {
+            return null;
+        }
+
+        return route('galeria.privado.show', $this->private_token);
+    }
+
+    public function checkPrivatePassword(string $password): bool
+    {
+        if (! is_string($this->private_password) || $this->private_password === '') {
+            return false;
+        }
+
+        return Hash::check($password, $this->private_password);
+    }
+
+    public function setPrivatePassword(?string $plain): void
+    {
+        $this->private_password = ($plain !== null && $plain !== '')
+            ? Hash::make($plain)
+            : null;
+    }
+
+    public static function generatePrivateToken(): string
+    {
+        do {
+            $token = Str::lower(Str::random(40));
+        } while (static::query()->where('private_token', $token)->exists());
+
+        return $token;
     }
 
     /**

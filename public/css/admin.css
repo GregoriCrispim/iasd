@@ -386,6 +386,15 @@ table.adm-table td.col-actions .row-actions {
 .form-grid { display: grid; gap: 18px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
+.field[hidden],
+.gal-transfer-new[hidden],
+.gal-transfer-existing[hidden],
+.gal-select-toolbar__right[hidden],
+.gal-select-toolbar .btn[hidden],
+.adm-album-publish[hidden],
+.gal-album-count__selected[hidden] {
+    display: none !important;
+}
 .field label { font-weight: 600; font-size: 14px; }
 .field .hint { color: var(--adm-muted); font-size: 12.5px; }
 .field .req { color: var(--adm-danger); }
@@ -723,16 +732,29 @@ dialog.adm-dialog.adm-dialog--album::backdrop {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 14px;
+    align-items: end;
+}
+.adm-album-modal-body .form-row.is-single {
+    grid-template-columns: 1fr;
+}
+.adm-album-modal-body .form-row > .field {
+    min-width: 0;
 }
 .adm-album-publish {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    padding: 12px 14px;
+    min-height: 46px;
+    box-sizing: border-box;
+    padding: 10px 14px;
     border: 1px solid var(--adm-border);
     border-radius: 12px;
     background: linear-gradient(180deg, #f8fafc, #fff);
+}
+.adm-album-publish.is-disabled {
+    opacity: 0.55;
+    pointer-events: none;
 }
 .adm-album-publish strong {
     display: block;
@@ -1530,6 +1552,120 @@ dialog.adm-dialog.adm-dialog--user::backdrop {
 }
 .gal-photo-cover-form { flex: 1; }
 .gal-photo-cover-form[hidden] { display: none; }
+
+.gal-select-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+.gal-select-toolbar__left,
+.gal-select-toolbar__right {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+.gal-select-toolbar__right {
+    margin-left: auto;
+}
+.gal-select-toolbar .btn.is-active {
+    background: #003366;
+    color: #fff;
+    border-color: #003366;
+}
+.gal-album-count {
+    margin-left: auto;
+    font-size: 0.85rem;
+    color: var(--adm-muted, #5f6368);
+    white-space: nowrap;
+}
+.gal-album-count__selected:not([hidden])::before {
+    content: " / ";
+}
+dialog.adm-dialog.adm-dialog--album-transfer {
+    width: min(560px, 94vw);
+    overflow: visible;
+}
+.adm-dialog--album-transfer .adm-album-modal-body {
+    overflow: visible;
+    gap: 16px;
+}
+.adm-dialog--album-transfer .adm-album-modal-foot {
+    border-radius: 0 0 18px 18px;
+}
+.gal-transfer-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.gal-transfer-option {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    border: 1px solid rgba(0, 51, 102, 0.14);
+    border-radius: 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+    background: #fff;
+    min-height: 58px;
+    box-sizing: border-box;
+}
+.gal-transfer-option:has(input:checked) {
+    border-color: #003366;
+    background: #f3f7fb;
+}
+.gal-transfer-option strong { display: block; color: #003366; font-size: 0.9rem; }
+.gal-transfer-option small { display: block; color: #5f6368; font-size: 0.75rem; margin-top: 2px; }
+.gal-photo-check {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    display: none;
+    cursor: pointer;
+}
+.gal-photo-grid.is-selecting .gal-photo-check,
+.gal-photo-card.is-selected .gal-photo-check {
+    display: block;
+}
+.gal-photo-check input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.gal-photo-check span {
+    display: block;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 2px solid #fff;
+    background: rgba(15, 23, 42, 0.35);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.gal-photo-check input:checked + span {
+    background: #003366;
+    border-color: #fff;
+}
+.gal-photo-check input:checked + span::after {
+    content: "";
+    display: block;
+    width: 6px;
+    height: 11px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    margin: 2px 0 0 7px;
+}
+.gal-photo-card.is-selected {
+    outline: 2px solid #003366;
+    outline-offset: 1px;
+}
+.gal-photo-grid.is-selecting .gal-photo-thumb { cursor: pointer; }
+.gal-photo-grid.is-selecting .gal-photo-actions { opacity: 0.45; pointer-events: none; }
 
 /* ---------- Gallery lightbox ---------- */
 .gal-lightbox {

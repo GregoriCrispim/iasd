@@ -180,6 +180,8 @@ Route::middleware(['auth:admin'])
             Route::post('/galeria/{album}/photos', [GalleryAlbumController::class, 'upload'])
                 ->middleware('throttle:120,1')
                 ->name('galeria.upload');
+            Route::post('/galeria/{album}/photos/transfer', [GalleryAlbumController::class, 'transferPhotos'])
+                ->name('galeria.photos.transfer');
             Route::post('/galeria/{album}/photos/{photo}/cover', [GalleryAlbumController::class, 'setCover'])->name('galeria.photos.cover');
             Route::delete('/galeria/{album}/photos/{photo}', [GalleryAlbumController::class, 'destroyPhoto'])->name('galeria.photos.destroy');
 
@@ -412,6 +414,20 @@ Route::get('/galeria', [GaleriaController::class, 'index'])->name('galeria');
 // Miniatura via query string (evento/foto) para funcionar também com `php -S -t public`,
 // que serve URLs terminadas em extensão (.webp) como arquivo estático antes de rotear.
 Route::get('/galeria/thumb', [GaleriaController::class, 'thumb'])->name('galeria.thumb');
+
+// Álbuns privados (link + senha; fora da listagem pública)
+Route::get('/galeria/privado/{token}', [GaleriaController::class, 'showPrivate'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('galeria.privado.show');
+Route::post('/galeria/privado/{token}/desbloquear', [GaleriaController::class, 'unlockPrivate'])
+    ->middleware('throttle:20,1')
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('galeria.privado.unlock');
+Route::get('/galeria/privado/{token}/download', [GaleriaController::class, 'downloadPrivate'])
+    ->middleware('throttle:30,1')
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('galeria.privado.download');
+
 Route::get('/galeria/{evento}/download', [GaleriaController::class, 'download'])->name('galeria.download');
 Route::get('/galeria/{evento}/faces/progresso', [GaleriaController::class, 'faceProgress'])
     ->middleware('throttle:60,1')

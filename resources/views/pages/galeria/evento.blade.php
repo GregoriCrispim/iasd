@@ -8,6 +8,12 @@
 @section('og-image', $evento['coverUrl'])
 @endif
 @section('page-name', 'Galeria de Fotos')
+@php
+    $isPrivateAlbum = (bool) ($isPrivateAlbum ?? false);
+    $downloadUrl = $downloadUrl ?? route('galeria.download', $evento['id']);
+    $faceFeatureEnabled = (bool) ($faceEnabled ?? true) && (bool) config('face.enabled', true);
+@endphp
+@section('meta-robots', $isPrivateAlbum ? 'noindex, nofollow' : 'index, follow')
 
 @push('styles')
 <style>
@@ -933,14 +939,20 @@
 
     <div class="galeria-evento-header">
         <h1 class="galeria-evento-title">{{ $evento['title'] }}</h1>
-        <a href="{{ route('galeria') }}" class="galeria-evento-back">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar para as galerias
-        </a>
+        @if (! $isPrivateAlbum)
+            <a href="{{ route('galeria') }}" class="galeria-evento-back">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar para as galerias
+            </a>
+        @else
+            <span class="galeria-evento-back" style="opacity:0.7;cursor:default;">
+                <i class="bi bi-lock-fill" aria-hidden="true"></i> Álbum privado
+            </span>
+        @endif
     </div>
 
     @php
         $faceUser = auth('web')->user();
-        $faceEnabled = (bool) config('face.enabled', true);
+        $faceEnabled = $faceFeatureEnabled;
         $faceCanSearch = $faceUser && $faceUser->canUseFaceSearch();
         $faceProgress = $faceProgress ?? [
             'total' => 0,
@@ -1064,7 +1076,7 @@
     @if(count($fotos) === 0)
         <div class="galeria-empty">Nenhuma foto encontrada nesta programação.</div>
     @else
-        <div class="galeria-photo-grid" id="galeriaPhotoGrid" data-download-url="{{ route('galeria.download', $evento['id']) }}" data-page-size="{{ $fotosPorLote }}"></div>
+        <div class="galeria-photo-grid" id="galeriaPhotoGrid" data-download-url="{{ $downloadUrl }}" data-page-size="{{ $fotosPorLote }}"></div>
         <nav class="galeria-pagination" id="galeriaPagination" aria-label="Paginação das fotos" hidden></nav>
 
         <script type="application/json" id="galeriaFotosData">{!! json_encode($fotos, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class GalleryAlbumController extends Controller
@@ -71,21 +72,30 @@ class GalleryAlbumController extends Controller
 
         $eventDate = isset($data['event_date']) ? Carbon::parse($data['event_date']) : null;
 
-        $album = GalleryAlbum::create([
+        $visibility = $this->resolveAlbumVisibility($request);
+        $album = new GalleryAlbum([
             'title' => $data['title'],
             'slug' => GalleryAlbum::makeSlug($data['title'], $eventDate),
             'event_date' => $data['event_date'] ?? null,
             'description' => $data['description'] ?? null,
-            'is_published' => $this->albumIsPublished($request),
+            'is_published' => $visibility['is_published'],
+            'is_private' => $visibility['is_private'],
             'created_by' => $user->id,
         ]);
+
+        if ($visibility['is_private']) {
+            $album->private_token = GalleryAlbum::generatePrivateToken();
+            $album->setPrivatePassword((string) ($data['private_password'] ?? ''));
+        }
+
+        $album->save();
 
         return redirect()
             ->route('admin.galeria.show', $album)
             ->with('success', 'Álbum criado. Agora você pode enviar fotos.');
     }
 
-    public function show(GalleryAlbum $album): View
+    public function show(Request $request, GalleryAlbum $album): View
     {
         $album->load(['photos', 'coverPhoto']);
 
@@ -97,9 +107,31 @@ class GalleryAlbumController extends Controller
             'is_cover' => $album->cover_photo_id === $photo->id,
         ])->values()->all();
 
+        /** @var User|null $user */
+        $user = $request->user();
+        $canTransfer = $user && $user->canEditGalleryAlbum($album);
+        $transferAlbums = collect();
+
+        if ($canTransfer) {
+            $transferAlbums = GalleryAlbum::query()
+                ->where('id', '!=', $album->id)
+                ->when(
+                    $user->canManageGalleryAlbums(),
+                    fn ($q) => $q,
+                    fn ($q) => $q->where('created_by', $user->id)
+                )
+                ->withCount('photos')
+                ->orderByDesc('event_date')
+                ->orderByDesc('id')
+                ->get(['id', 'title', 'event_date', 'slug']);
+        }
+
         return view('admin.galeria.show', [
             'album' => $album,
             'photos' => $photos,
+            'canTransfer' => $canTransfer,
+            'transferAlbums' => $transferAlbums,
+            'canCreateAlbum' => $user && $user->canCreateGalleryAlbums(),
         ]);
     }
 
@@ -120,15 +152,37 @@ class GalleryAlbumController extends Controller
         $titleChanged = $album->title !== $data['title'];
         $dateChanged = ($album->event_date?->format('Y-m-d') ?? null) !== ($data['event_date'] ?? null);
 
+        $visibility = $this->resolveAlbumVisibility($request, $album);
+
         $payload = [
             'title' => $data['title'],
             'event_date' => $data['event_date'] ?? null,
             'description' => $data['description'] ?? null,
-            'is_published' => $this->albumIsPublished($request),
+            'is_published' => $visibility['is_published'],
+            'is_private' => $visibility['is_private'],
         ];
 
         if ($titleChanged || $dateChanged) {
             $payload['slug'] = GalleryAlbum::makeSlug($data['title'], $eventDate, $album->id);
+        }
+
+        if ($visibility['is_private']) {
+            $payload['private_token'] = $album->private_token ?: GalleryAlbum::generatePrivateToken();
+            if (! empty($data['private_password'])) {
+                $album->setPrivatePassword((string) $data['private_password']);
+                $payload['private_password'] = $album->private_password;
+            } elseif (! $album->private_password) {
+                throw ValidationException::withMessages([
+                    'private_password' => 'Defina uma senha para o álbum privado.',
+                ]);
+            }
+        } else {
+            $payload['private_token'] = null;
+            $payload['private_password'] = null;
+        }
+
+        if (! empty($data['regenerate_private_token']) && $visibility['is_private']) {
+            $payload['private_token'] = GalleryAlbum::generatePrivateToken();
         }
 
         $album->update($payload);
@@ -237,6 +291,166 @@ class GalleryAlbumController extends Controller
         return redirect()
             ->route('admin.galeria.show', $target)
             ->with('success', $message.' O álbum de origem foi removido.');
+    }
+
+    /**
+     * Move ou copia fotos selecionadas para outro álbum (existente ou novo).
+     */
+    public function transferPhotos(Request $request, GalleryAlbum $album): RedirectResponse|JsonResponse
+    {
+        $this->authorizeAlbumEdit($request, $album);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        $data = $request->validate([
+            'photo_ids' => ['required', 'array', 'min:1'],
+            'photo_ids.*' => ['integer', 'distinct'],
+            'action' => ['required', Rule::in(['move', 'copy'])],
+            'destination_mode' => ['required', Rule::in(['existing', 'new'])],
+            'target_album_id' => [
+                'nullable',
+                'integer',
+                Rule::requiredIf(fn () => $request->input('destination_mode') === 'existing'),
+                'exists:gallery_albums,id',
+            ],
+            'new_album_title' => [
+                Rule::requiredIf(fn () => $request->input('destination_mode') === 'new'),
+                'nullable',
+                'string',
+                'max:255',
+            ],
+            'new_album_event_date' => ['nullable', 'date'],
+            'new_album_is_published' => ['nullable'],
+            'new_album_is_private' => ['nullable'],
+            'new_album_private_password' => ['nullable', 'string', 'min:4', 'max:100'],
+        ], [
+            'photo_ids.required' => 'Selecione ao menos uma foto.',
+            'target_album_id.required' => 'Selecione o álbum de destino.',
+            'target_album_id.exists' => 'O álbum de destino não foi encontrado.',
+            'new_album_title.required' => 'Informe o título do novo álbum.',
+        ]);
+
+        $photoIds = array_values(array_unique(array_map('intval', $data['photo_ids'])));
+        $photos = $album->photos()->whereIn('id', $photoIds)->get();
+
+        if ($photos->count() !== count($photoIds)) {
+            throw ValidationException::withMessages([
+                'photo_ids' => 'Uma ou mais fotos selecionadas não pertencem a este álbum.',
+            ]);
+        }
+
+        $action = $data['action'];
+        $target = null;
+
+        DB::transaction(function () use ($request, $user, $album, $photos, $data, $action, &$target) {
+            if ($data['destination_mode'] === 'new') {
+                if (! $user->canCreateGalleryAlbums()) {
+                    abort(403);
+                }
+
+                $visibility = $this->resolveNewAlbumVisibility($request);
+                $eventDate = isset($data['new_album_event_date'])
+                    ? Carbon::parse($data['new_album_event_date'])
+                    : null;
+
+                $target = new GalleryAlbum([
+                    'title' => $data['new_album_title'],
+                    'slug' => GalleryAlbum::makeSlug((string) $data['new_album_title'], $eventDate),
+                    'event_date' => $data['new_album_event_date'] ?? null,
+                    'description' => null,
+                    'is_published' => $visibility['is_published'],
+                    'is_private' => $visibility['is_private'],
+                    'created_by' => $user->id,
+                ]);
+
+                if ($visibility['is_private']) {
+                    $password = (string) ($data['new_album_private_password'] ?? '');
+                    if ($password === '') {
+                        throw ValidationException::withMessages([
+                            'new_album_private_password' => 'Defina uma senha para o álbum privado.',
+                        ]);
+                    }
+                    $target->private_token = GalleryAlbum::generatePrivateToken();
+                    $target->setPrivatePassword($password);
+                }
+
+                $target->save();
+            } else {
+                $target = GalleryAlbum::query()->findOrFail((int) $data['target_album_id']);
+                if (! $user->canEditGalleryAlbum($target)) {
+                    abort(403);
+                }
+                if ((int) $target->id === (int) $album->id) {
+                    throw ValidationException::withMessages([
+                        'target_album_id' => 'Escolha um álbum diferente do atual.',
+                    ]);
+                }
+            }
+
+            $maxOrder = (int) $target->photos()->max('sort_order');
+
+            foreach ($photos as $photo) {
+                if ($action === 'move') {
+                    $wasCover = (int) $album->cover_photo_id === (int) $photo->id;
+                    $this->movePhotoToAlbum($photo, $target, ++$maxOrder);
+                    GalleryFaceDescriptor::query()
+                        ->where('gallery_photo_id', $photo->id)
+                        ->update(['gallery_album_id' => $target->id]);
+                    if ($wasCover) {
+                        $album->update(['cover_photo_id' => null]);
+                    }
+                } else {
+                    $this->copyPhotoToAlbum($photo, $target, ++$maxOrder, $user->id);
+                }
+            }
+
+            if ($action === 'move') {
+                if (! $album->cover_photo_id) {
+                    $nextCover = $album->photos()->orderBy('sort_order')->orderBy('id')->value('id');
+                    if ($nextCover) {
+                        $album->update(['cover_photo_id' => $nextCover]);
+                    }
+                }
+            }
+
+            if (! $target->cover_photo_id) {
+                $coverId = $target->photos()->orderBy('sort_order')->orderBy('id')->value('id');
+                if ($coverId) {
+                    $target->update(['cover_photo_id' => $coverId]);
+                }
+            }
+        });
+
+        try {
+            app(GalleryCarouselBuilder::class)->regenerateIfAuto();
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
+        $count = $photos->count();
+        $verb = $action === 'move' ? ($count === 1 ? 'movida' : 'movidas') : ($count === 1 ? 'copiada' : 'copiadas');
+        $message = $count === 1
+            ? "1 foto {$verb} para “{$target->title}”."
+            : "{$count} fotos {$verb} para “{$target->title}”.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'action' => $action,
+                'count' => $count,
+                'target' => [
+                    'id' => $target->id,
+                    'title' => $target->title,
+                    'url' => route('admin.galeria.show', $target),
+                ],
+                'photo_ids' => $photos->pluck('id')->values()->all(),
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.galeria.show', $action === 'move' ? $album : $target)
+            ->with('success', $message);
     }
 
     public function upload(Request $request, GalleryAlbum $album, GalleryImageProcessor $processor): RedirectResponse|JsonResponse
@@ -426,18 +640,65 @@ class GalleryAlbumController extends Controller
      */
     protected function validateAlbum(Request $request, ?GalleryAlbum $album = null): array
     {
+        $isPrivate = $this->albumIsPrivate($request);
+        $needsPassword = $isPrivate && (! $album || ! $album->private_password);
+
         return $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'event_date' => ['nullable', 'date'],
             'description' => ['nullable', 'string', 'max:5000'],
             'is_published' => ['nullable'],
+            'is_private' => ['nullable'],
+            'private_password' => [
+                Rule::requiredIf($needsPassword),
+                'nullable',
+                'string',
+                'min:4',
+                'max:100',
+            ],
+            'regenerate_private_token' => ['nullable', 'boolean'],
             'slug' => [
                 'nullable',
                 'string',
                 'max:255',
                 Rule::unique('gallery_albums', 'slug')->ignore($album?->id),
             ],
+        ], [
+            'private_password.required' => 'Defina uma senha para o álbum privado.',
+            'private_password.min' => 'A senha deve ter ao menos 4 caracteres.',
         ]);
+    }
+
+    /**
+     * Resolve publicação vs privado. Privado nunca aparece na listagem pública.
+     *
+     * @return array{is_published: bool, is_private: bool}
+     */
+    protected function resolveAlbumVisibility(Request $request, ?GalleryAlbum $album = null): array
+    {
+        $isPrivate = $this->albumIsPrivate($request);
+        $isPublished = $this->albumIsPublished($request);
+
+        if ($isPrivate) {
+            return ['is_published' => false, 'is_private' => true];
+        }
+
+        return ['is_published' => $isPublished, 'is_private' => false];
+    }
+
+    /**
+     * @return array{is_published: bool, is_private: bool}
+     */
+    protected function resolveNewAlbumVisibility(Request $request): array
+    {
+        $isPrivate = $this->requestFlagTrue($request->input('new_album_is_private'));
+        $isPublished = $this->requestFlagTrue($request->input('new_album_is_published'));
+
+        if ($isPrivate) {
+            return ['is_published' => false, 'is_private' => true];
+        }
+
+        return ['is_published' => $isPublished, 'is_private' => false];
     }
 
     /**
@@ -445,8 +706,16 @@ class GalleryAlbumController extends Controller
      */
     protected function albumIsPublished(Request $request): bool
     {
-        $value = $request->input('is_published');
+        return $this->requestFlagTrue($request->input('is_published'));
+    }
 
+    protected function albumIsPrivate(Request $request): bool
+    {
+        return $this->requestFlagTrue($request->input('is_private'));
+    }
+
+    protected function requestFlagTrue(mixed $value): bool
+    {
         if (is_array($value)) {
             foreach ($value as $item) {
                 if ($item === true || $item === 1 || $item === '1' || $item === 'true' || $item === 'on') {
@@ -457,12 +726,69 @@ class GalleryAlbumController extends Controller
             return false;
         }
 
-        return $request->boolean('is_published');
+        return $value === true || $value === 1 || $value === '1' || $value === 'true' || $value === 'on';
     }
 
     protected function deletePhotoFiles(GalleryPhoto $photo): void
     {
         Storage::disk(GalleryPhoto::DISK)->delete($photo->allFilePaths());
+    }
+
+    /**
+     * Copia arquivos e cria uma nova foto no álbum de destino.
+     * Faces ficam pendentes para reindexação no destino.
+     */
+    protected function copyPhotoToAlbum(GalleryPhoto $photo, GalleryAlbum $target, int $sortOrder, int $uploadedBy): GalleryPhoto
+    {
+        $disk = Storage::disk(GalleryPhoto::DISK);
+        $newAlbumId = (string) $target->id;
+        $ext = pathinfo($photo->basename(), PATHINFO_EXTENSION);
+        $basename = Str::uuid()->toString().($ext !== '' ? '.'.$ext : '');
+        $newPath = $newAlbumId.'/'.$basename;
+
+        if ($disk->exists($photo->path)) {
+            $disk->copy($photo->path, $newPath);
+        }
+
+        $meta = is_array($photo->meta_json) ? $photo->meta_json : [];
+        $variants = is_array($meta['variants'] ?? null) ? $meta['variants'] : [];
+        $newVariants = [];
+
+        foreach (['thumb' => 'thumbs', 'display' => 'display'] as $key => $dir) {
+            $oldVariant = $variants[$key] ?? null;
+            if (! is_string($oldVariant) || $oldVariant === '' || ! $disk->exists($oldVariant)) {
+                continue;
+            }
+
+            $variantExt = pathinfo($oldVariant, PATHINFO_EXTENSION) ?: 'webp';
+            $newVariant = $dir.'/'.$newAlbumId.'/'.pathinfo($basename, PATHINFO_FILENAME).'.'.$variantExt;
+            if (! $disk->exists($newVariant)) {
+                $disk->copy($oldVariant, $newVariant);
+            }
+            $newVariants[$key] = $newVariant;
+        }
+
+        if ($newVariants !== []) {
+            $meta['variants'] = $newVariants;
+        } else {
+            unset($meta['variants']);
+        }
+
+        return GalleryPhoto::create([
+            'gallery_album_id' => $target->id,
+            'path' => $newPath,
+            'original_filename' => $photo->original_filename,
+            'mime_type' => $photo->mime_type,
+            'size_bytes' => $photo->size_bytes,
+            'width' => $photo->width,
+            'height' => $photo->height,
+            'sort_order' => $sortOrder,
+            'faces_status' => 'pending',
+            'faces_scanned_at' => null,
+            'optimized_at' => $photo->optimized_at,
+            'meta_json' => $meta !== [] ? $meta : null,
+            'uploaded_by' => $uploadedBy,
+        ]);
     }
 
     /**

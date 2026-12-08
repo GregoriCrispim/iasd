@@ -8,9 +8,13 @@ use App\Models\GalleryPhoto;
 use App\Services\GalleryCarouselBuilder;
 use App\Services\GalleryImageProcessor;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use ZipArchive;
 
 class GaleriaController extends Controller
@@ -63,19 +67,58 @@ class GaleriaController extends Controller
             ->with(['coverPhoto', 'photos'])
             ->firstOrFail();
 
-        return response()
-            ->view('pages.galeria.evento', [
-                'evento' => $album->toPublicSummary(),
-                'fotos' => $album->photos
-                    ->filter(fn (GalleryPhoto $photo) => is_file($photo->absolutePath()))
-                    ->map(fn (GalleryPhoto $photo) => $photo->toPublicArray())
-                    ->values()
-                    ->all(),
-                'fotosPorLote' => self::FOTOS_POR_LOTE,
-                'faceProgress' => $album->faceIndexProgress(),
-            ])
-            // A busca facial usa a câmera (getUserMedia) na própria origem.
-            ->header('Permissions-Policy', 'camera=(self)');
+        return $this->renderAlbumEvent($album, [
+            'downloadUrl' => route('galeria.download', $album->slug),
+            'faceEnabled' => true,
+            'isPrivateAlbum' => false,
+        ]);
+    }
+
+    /**
+     * Álbum privado: pede senha ou exibe as fotos se já desbloqueado.
+     */
+    public function showPrivate(Request $request, string $token): View|Response
+    {
+        $album = $this->findPrivateAlbum($token);
+
+        if (! $this->isPrivateUnlocked($request, $album)) {
+            return response()
+                ->view('pages.galeria.privado-senha', [
+                    'album' => $album,
+                    'token' => $token,
+                ])
+                ->header('X-Robots-Tag', 'noindex, nofollow');
+        }
+
+        $album->load(['coverPhoto', 'photos']);
+
+        return $this->renderAlbumEvent($album, [
+            'downloadUrl' => route('galeria.privado.download', $token),
+            'faceEnabled' => false,
+            'isPrivateAlbum' => true,
+            'privateBackUrl' => null,
+        ])->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function unlockPrivate(Request $request, string $token): RedirectResponse
+    {
+        $album = $this->findPrivateAlbum($token);
+
+        $data = $request->validate([
+            'password' => ['required', 'string', 'max:100'],
+        ], [
+            'password.required' => 'Informe a senha do álbum.',
+        ]);
+
+        if (! $album->checkPrivatePassword($data['password'])) {
+            return back()
+                ->withInput()
+                ->withErrors(['password' => 'Senha incorreta.']);
+        }
+
+        $request->session()->put($album->privateSessionKey(), true);
+
+        return redirect()->route('galeria.privado.show', $token);
     }
 
     /**
@@ -106,7 +149,7 @@ class GaleriaController extends Controller
             ->with('album')
             ->findOrFail($photoId);
 
-        abort_unless($photo->album && $photo->album->is_published, 404);
+        abort_unless($photo->album && $this->canAccessAlbumMedia($request, $photo->album), 404);
 
         $original = $photo->absolutePath();
         abort_unless(is_file($original), 404);
@@ -149,7 +192,7 @@ class GaleriaController extends Controller
      * Baixa as fotos da programação compactadas em .zip. Se a query "files[]"
      * for informada, apenas as fotos selecionadas entram no pacote.
      */
-    public function download(Request $request, string $evento)
+    public function download(Request $request, string $evento): BinaryFileResponse
     {
         $album = GalleryAlbum::query()
             ->published()
@@ -157,6 +200,81 @@ class GaleriaController extends Controller
             ->with('photos')
             ->firstOrFail();
 
+        return $this->downloadAlbumZip($request, $album);
+    }
+
+    public function downloadPrivate(Request $request, string $token): BinaryFileResponse
+    {
+        $album = $this->findPrivateAlbum($token);
+        abort_unless($this->isPrivateUnlocked($request, $album), 403);
+
+        $album->load('photos');
+
+        return $this->downloadAlbumZip($request, $album);
+    }
+
+    /**
+     * @param  array<string, mixed>  $options
+     */
+    protected function renderAlbumEvent(GalleryAlbum $album, array $options = []): Response
+    {
+        $faceEnabled = (bool) ($options['faceEnabled'] ?? true);
+
+        return response()
+            ->view('pages.galeria.evento', [
+                'evento' => $album->toPublicSummary(),
+                'fotos' => $album->photos
+                    ->filter(fn (GalleryPhoto $photo) => is_file($photo->absolutePath()))
+                    ->map(fn (GalleryPhoto $photo) => $photo->toPublicArray())
+                    ->values()
+                    ->all(),
+                'fotosPorLote' => self::FOTOS_POR_LOTE,
+                'faceProgress' => $faceEnabled ? $album->faceIndexProgress() : [
+                    'total' => 0,
+                    'scanned' => 0,
+                    'pending' => 0,
+                    'ready' => 0,
+                    'no_face' => 0,
+                    'failed' => 0,
+                    'percent' => 0,
+                    'complete' => false,
+                ],
+                'downloadUrl' => $options['downloadUrl'] ?? route('galeria.download', $album->slug),
+                'faceEnabled' => $faceEnabled,
+                'isPrivateAlbum' => (bool) ($options['isPrivateAlbum'] ?? false),
+            ])
+            // A busca facial usa a câmera (getUserMedia) na própria origem.
+            ->header('Permissions-Policy', 'camera=(self)');
+    }
+
+    protected function findPrivateAlbum(string $token): GalleryAlbum
+    {
+        return GalleryAlbum::query()
+            ->where('is_private', true)
+            ->where('private_token', $token)
+            ->firstOrFail();
+    }
+
+    protected function isPrivateUnlocked(Request $request, GalleryAlbum $album): bool
+    {
+        return (bool) $request->session()->get($album->privateSessionKey());
+    }
+
+    protected function canAccessAlbumMedia(Request $request, GalleryAlbum $album): bool
+    {
+        if ($album->isListedPublicly()) {
+            return true;
+        }
+
+        if ($album->is_private) {
+            return $this->isPrivateUnlocked($request, $album);
+        }
+
+        return false;
+    }
+
+    protected function downloadAlbumZip(Request $request, GalleryAlbum $album): BinaryFileResponse
+    {
         abort_unless(class_exists(ZipArchive::class), 500, 'Compactação de arquivos indisponível neste servidor.');
 
         $photos = $album->photos;

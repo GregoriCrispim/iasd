@@ -23,11 +23,16 @@
             data-album-date="{{ $album->event_date?->format('Y-m-d') }}"
             data-album-description="{{ $album->description }}"
             data-album-published="{{ $album->is_published ? '1' : '0' }}"
+            data-album-private="{{ $album->is_private ? '1' : '0' }}"
+            data-album-has-private-password="{{ $album->private_password ? '1' : '0' }}"
+            data-album-private-url="{{ $album->privateUrl() ?? '' }}"
             onclick="admOpenAlbumEditModal(this)"
         ><i class="bi bi-pencil"></i> Editar</button>
     @endif
     <a href="{{ route('admin.galeria.faces', $album) }}" class="btn btn-secondary" title="Reconhecimento facial"><i class="bi bi-person-bounding-box"></i> Reconhecimento facial</a>
-    @if ($album->is_published)
+    @if ($album->is_private && $album->privateUrl())
+        <a href="{{ $album->privateUrl() }}" class="btn btn-secondary" title="Abrir link privado" target="_blank" rel="noopener"><i class="bi bi-link-45deg"></i> Link privado</a>
+    @elseif ($album->is_published)
         <a href="{{ route('galeria.show', $album->slug) }}" class="btn btn-secondary" title="Ver no site" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ver no site</a>
     @endif
 @endsection
@@ -39,13 +44,25 @@
                 {{ $album->dateLong() ?? 'Sem data' }}
                 · {{ $album->photos->count() }} foto{{ $album->photos->count() !== 1 ? 's' : '' }}
                 ·
-                @if ($album->is_published)
+                @if ($album->is_private)
+                    <strong style="color:#6b21a8;">Privado</strong>
+                    <span class="text-muted"> — acessível só pelo link com senha</span>
+                @elseif ($album->is_published)
                     <strong style="color:#137333;">Publicado</strong>
                 @else
                     <strong style="color:#5f6368;">Rascunho</strong>
                     <span class="text-muted"> — ative “Visível no site” em Editar para aparecer na galeria pública</span>
                 @endif
             </p>
+
+            @if ($album->is_private && $album->privateUrl())
+                <div class="adm-album-private-link" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+                    <input type="text" class="input" readonly value="{{ $album->privateUrl() }}" id="galPrivateLink" style="flex:1;min-width:220px;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="galCopyPrivateLink" title="Copiar link">
+                        <i class="bi bi-clipboard"></i> Copiar link
+                    </button>
+                </div>
+            @endif
 
             <div
                 class="gal-upload"
@@ -112,14 +129,189 @@
     </div>
 
     <div class="card">
-        <div class="card-head"><h2>Fotos do álbum</h2> <span class="text-muted" id="galAlbumCount" style="margin-left:auto;font-size:0.85rem;">{{ $album->photos->count() }} foto{{ $album->photos->count() !== 1 ? 's' : '' }}</span></div>
+        <div class="card-head">
+            <h2>Fotos do álbum</h2>
+            <span class="gal-album-count" id="galAlbumCountWrap">
+                <span id="galAlbumCount">{{ $album->photos->count() }} foto{{ $album->photos->count() !== 1 ? 's' : '' }}</span><span class="gal-album-count__selected" id="galSelectionCount" hidden></span>
+            </span>
+        </div>
         <div class="card-body">
+            @if (!empty($canTransfer))
+                <div class="gal-select-toolbar" id="galSelectToolbar">
+                    <div class="gal-select-toolbar__left">
+                        <button type="button" class="btn btn-secondary btn-sm" id="galToggleSelectMode" aria-pressed="false">
+                            <i class="bi bi-check2-square"></i> Selecionar
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="galSelectPage" hidden>
+                            <i class="bi bi-ui-checks-grid"></i> Selecionar página
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="galClearSelection" hidden>
+                            Limpar seleção
+                        </button>
+                    </div>
+                    <div class="gal-select-toolbar__right" id="galSelectToolbarRight" hidden>
+                        <button type="button" class="btn btn-sm" id="galOpenTransfer" disabled>
+                            <i class="bi bi-arrow-left-right"></i> Mover / copiar
+                        </button>
+                    </div>
+                </div>
+            @endif
+
             <div class="empty-state" id="galAlbumEmpty" @if ($album->photos->isNotEmpty()) hidden @endif><i class="bi bi-image"></i>Nenhuma foto ainda. Envie a primeira acima.</div>
             <div class="gal-photo-grid" id="galAlbumGrid" @if ($album->photos->isEmpty()) hidden @endif></div>
             <nav class="gal-pagination" id="galAlbumPagination" aria-label="Paginação das fotos" hidden></nav>
             <script type="application/json" id="galAlbumPhotosData">{!! json_encode($photos, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
         </div>
     </div>
+
+    @if (!empty($canTransfer))
+        <dialog id="album-transfer-modal" class="adm-dialog adm-dialog--album adm-dialog--album-transfer" aria-labelledby="album-transfer-title">
+            <form id="album-transfer-form" method="POST" action="{{ route('admin.galeria.photos.transfer', $album) }}">
+                @csrf
+                <div class="adm-album-modal-head">
+                    <div>
+                        <h3 id="album-transfer-title">Mover ou copiar fotos</h3>
+                        <p id="album-transfer-subtitle">0 fotos selecionadas</p>
+                    </div>
+                    <button type="button" class="adm-album-modal-close" onclick="admCloseDialog('album-transfer-modal')" aria-label="Fechar">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="adm-album-modal-body">
+                    <div class="field">
+                        <label>Ação</label>
+                        <div class="gal-transfer-options">
+                            <label class="gal-transfer-option">
+                                <input type="radio" name="action" value="move" checked>
+                                <span><strong>Mover</strong><small>Remove deste álbum</small></span>
+                            </label>
+                            <label class="gal-transfer-option">
+                                <input type="radio" name="action" value="copy">
+                                <span><strong>Copiar</strong><small>Mantém neste álbum</small></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Destino</label>
+                        <div class="gal-transfer-options">
+                            @if ($transferAlbums->isNotEmpty())
+                                <label class="gal-transfer-option">
+                                    <input type="radio" name="destination_mode" value="existing" checked>
+                                    <span><strong>Álbum existente</strong></span>
+                                </label>
+                            @endif
+                            @if (!empty($canCreateAlbum))
+                                <label class="gal-transfer-option">
+                                    <input type="radio" name="destination_mode" value="new" @checked($transferAlbums->isEmpty())>
+                                    <span><strong>Criar novo álbum</strong></span>
+                                </label>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="field gal-transfer-existing" id="galTransferExistingFields" @if ($transferAlbums->isEmpty()) hidden @endif>
+                        <label id="galTransferTargetLabel" for="galTransferTargetInput">Álbum de destino <span class="req">*</span></label>
+                        <div class="adm-sselect" data-transfer-sselect>
+                            <select
+                                id="galTransferTarget"
+                                name="target_album_id"
+                                class="adm-sselect__native"
+                                tabindex="-1"
+                                aria-hidden="true"
+                                @if ($transferAlbums->isNotEmpty()) required @endif
+                            >
+                                <option value="">Selecione…</option>
+                                @foreach ($transferAlbums as $albumOption)
+                                    @php
+                                        $photosLabel = $albumOption->photos_count.' foto'.($albumOption->photos_count === 1 ? '' : 's');
+                                        $dateLabel = $albumOption->dateShort() ?: '';
+                                    @endphp
+                                    <option
+                                        value="{{ $albumOption->id }}"
+                                        data-date="{{ $dateLabel }}"
+                                        data-photos="{{ $photosLabel }}"
+                                        data-search="{{ mb_strtolower(trim($albumOption->title.' '.$dateLabel.' '.$photosLabel)) }}"
+                                    >{{ $albumOption->title }}</option>
+                                @endforeach
+                            </select>
+                            <div class="adm-sselect__control">
+                                <input
+                                    type="text"
+                                    id="galTransferTargetInput"
+                                    class="adm-sselect__input"
+                                    placeholder="Selecione…"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    role="combobox"
+                                    aria-autocomplete="list"
+                                    aria-expanded="false"
+                                    aria-labelledby="galTransferTargetLabel"
+                                    aria-controls="galTransferTargetMenu"
+                                >
+                                <button type="button" class="adm-sselect__toggle" tabindex="-1" aria-label="Abrir lista">
+                                    <i class="bi bi-chevron-down adm-sselect__chevron" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div class="adm-sselect__panel" hidden>
+                                <ul class="adm-sselect__menu" id="galTransferTargetMenu" role="listbox" aria-labelledby="galTransferTargetLabel"></ul>
+                                <div class="adm-sselect__empty" hidden>Nenhum álbum encontrado.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="gal-transfer-new" id="galTransferNewFields" @if ($transferAlbums->isNotEmpty()) hidden @endif>
+                        <div class="field">
+                            <label for="galTransferNewTitle">Título do novo álbum <span class="req">*</span></label>
+                            <input type="text" id="galTransferNewTitle" name="new_album_title" class="input" maxlength="255" placeholder="Ex.: Ensaio do coral">
+                        </div>
+                        <div class="form-row">
+                            <div class="field">
+                                <label for="galTransferNewDate">Data do evento</label>
+                                <input type="date" id="galTransferNewDate" name="new_album_event_date" class="input" value="{{ now()->format('Y-m-d') }}">
+                            </div>
+                            <div class="field" id="galTransferPublishField">
+                                <label>Publicação</label>
+                                <div class="adm-album-publish" id="galTransferPublishRow">
+                                    <div>
+                                        <strong>Visível no site</strong>
+                                    </div>
+                                    <input type="hidden" name="new_album_is_published" value="0">
+                                    <label class="switch">
+                                        <input type="checkbox" id="galTransferNewPublished" name="new_album_is_published" value="1">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <div class="adm-album-publish">
+                                <div>
+                                    <strong>Álbum privado</strong>
+                                    <span>Link + senha · não aparece na galeria</span>
+                                </div>
+                                <input type="hidden" name="new_album_is_private" value="0">
+                                <label class="switch">
+                                    <input type="checkbox" id="galTransferNewPrivate" name="new_album_is_private" value="1">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="field" id="galTransferNewPrivatePasswordWrap" hidden>
+                            <label for="galTransferNewPassword">Senha <span class="req">*</span></label>
+                            <input type="password" id="galTransferNewPassword" name="new_album_private_password" class="input" minlength="4" maxlength="100" autocomplete="new-password" placeholder="Mínimo 4 caracteres">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="adm-album-modal-foot">
+                    <button type="button" class="btn btn-secondary" onclick="admCloseDialog('album-transfer-modal')">Cancelar</button>
+                    <button type="submit" class="btn" id="galTransferSubmit"><i class="bi bi-check-lg"></i> Confirmar</button>
+                </div>
+            </form>
+        </dialog>
+    @endif
 
     <div class="gal-lightbox" id="galLightbox" hidden>
         <button type="button" class="gal-lightbox-close" id="galLightboxClose" aria-label="Fechar">
@@ -180,6 +372,10 @@
     var currentAlbumPage = 1;
     var albumPageCache = {};
     var loadedThumbs = {};
+    var selectMode = false;
+    var selectedPhotoIds = {};
+    var canTransfer = {{ !empty($canTransfer) ? 'true' : 'false' }};
+    var transferUrl = @json(!empty($canTransfer) ? route('admin.galeria.photos.transfer', $album) : '');
 
     try {
         albumPhotos = JSON.parse(albumPhotosData ? albumPhotosData.textContent : '[]');
@@ -270,9 +466,75 @@
         logToggle.classList.remove('is-open');
     }
 
+    function selectedCount() {
+        return Object.keys(selectedPhotoIds).length;
+    }
+
+    function syncSelectionUi() {
+        var count = selectedCount();
+        var countEl = document.getElementById('galSelectionCount');
+        var selectPageBtn = document.getElementById('galSelectPage');
+        var clearBtn = document.getElementById('galClearSelection');
+        var transferBtn = document.getElementById('galOpenTransfer');
+        var toolbarRight = document.getElementById('galSelectToolbarRight');
+        var toggleBtn = document.getElementById('galToggleSelectMode');
+
+        if (toggleBtn) {
+            toggleBtn.setAttribute('aria-pressed', selectMode ? 'true' : 'false');
+            toggleBtn.classList.toggle('is-active', selectMode);
+            toggleBtn.innerHTML = selectMode
+                ? '<i class="bi bi-x-lg"></i> Cancelar seleção'
+                : '<i class="bi bi-check2-square"></i> Selecionar';
+        }
+        if (selectPageBtn) {
+            selectPageBtn.hidden = !selectMode;
+            selectPageBtn.disabled = !selectMode || albumPhotos.length === 0;
+        }
+        if (clearBtn) {
+            clearBtn.hidden = !selectMode || count === 0;
+            clearBtn.disabled = !selectMode || count === 0;
+        }
+        if (toolbarRight) toolbarRight.hidden = !selectMode;
+        if (transferBtn) {
+            transferBtn.disabled = !selectMode || count === 0;
+        }
+        if (countEl) {
+            if (selectMode && count > 0) {
+                countEl.hidden = false;
+                countEl.textContent = count + ' selecionada' + (count === 1 ? '' : 's');
+            } else {
+                countEl.hidden = true;
+                countEl.textContent = '';
+            }
+        }
+        if (albumGrid) albumGrid.classList.toggle('is-selecting', selectMode);
+    }
+
+    function setPhotoSelected(card, photoId, on) {
+        if (on) selectedPhotoIds[photoId] = 1;
+        else delete selectedPhotoIds[photoId];
+        if (card) {
+            card.classList.toggle('is-selected', !!on);
+            var check = card.querySelector('[data-photo-check]');
+            if (check) check.checked = !!on;
+        }
+    }
+
+    function syncCardSelection() {
+        if (!albumGrid) return;
+        Array.prototype.forEach.call(albumGrid.querySelectorAll('[data-photo-id]'), function (card) {
+            var id = Number(card.getAttribute('data-photo-id'));
+            var on = !!selectedPhotoIds[id];
+            card.classList.toggle('is-selected', on);
+            var check = card.querySelector('[data-photo-check]');
+            if (check) check.checked = on;
+        });
+        syncSelectionUi();
+    }
+
     function buildPhotoCard(photo) {
         var card = document.createElement('div');
-        card.className = 'gal-photo-card';
+        card.className = 'gal-photo-card' + (selectedPhotoIds[photo.id] ? ' is-selected' : '');
         card.setAttribute('data-photo-id', String(photo.id));
 
         var coverUrl = coverUrlTemplate.replace('__PID__', encodeURIComponent(photo.id));
@@ -282,6 +544,10 @@
 
         card.innerHTML =
             '<div class="gal-photo-thumb">' +
+                '<label class="gal-photo-check" title="Selecionar foto">' +
+                    '<input type="checkbox" data-photo-check' + (selectedPhotoIds[photo.id] ? ' checked' : '') + '>' +
+                    '<span></span>' +
+                '</label>' +
                 '<img alt="' + name + '" decoding="async" data-full="' + escapeHtml(photo.url) + '">' +
                 (photo.is_cover ? '<span class="gal-photo-cover-badge" data-cover-badge>Capa</span>' : '') +
             '</div>' +
@@ -391,6 +657,7 @@
 
         albumGrid.replaceChildren.apply(albumGrid, cards);
         renderAlbumPagination();
+        syncCardSelection();
 
         if (opts.scroll) {
             albumGrid.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -828,11 +1095,34 @@
 
         albumGrid.addEventListener('click', function (e) {
             if (e.target.closest('.gal-photo-actions, form, button, a')) return;
+
+            var card = e.target.closest('[data-photo-id]');
+            if (selectMode && card) {
+                if (e.target.closest('.gal-photo-check')) return;
+                e.preventDefault();
+                var photoId = Number(card.getAttribute('data-photo-id'));
+                setPhotoSelected(card, photoId, !selectedPhotoIds[photoId]);
+                syncSelectionUi();
+                return;
+            }
+
             var thumb = e.target.closest('.gal-photo-thumb');
             if (!thumb) return;
             var img = thumb.querySelector('img');
             if (!img || !img.dataset.full) return;
             openLightbox(img.dataset.full, img.alt || '');
+        });
+
+        albumGrid.addEventListener('change', function (e) {
+            var input = e.target.closest('[data-photo-check]');
+            if (!input) return;
+            var card = input.closest('[data-photo-id]');
+            if (!card) return;
+            if (!selectMode) {
+                selectMode = true;
+            }
+            setPhotoSelected(card, Number(card.getAttribute('data-photo-id')), input.checked);
+            syncSelectionUi();
         });
 
         lightboxClose.addEventListener('click', closeLightbox);
@@ -842,6 +1132,345 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && !lightbox.hidden) closeLightbox();
         });
+    })();
+
+    (function setupSelectionTransfer() {
+        if (!canTransfer) return;
+
+        var toggleBtn = document.getElementById('galToggleSelectMode');
+        var selectPageBtn = document.getElementById('galSelectPage');
+        var clearBtn = document.getElementById('galClearSelection');
+        var openTransferBtn = document.getElementById('galOpenTransfer');
+        var form = document.getElementById('album-transfer-form');
+        var copyLinkBtn = document.getElementById('galCopyPrivateLink');
+
+        if (copyLinkBtn) {
+            copyLinkBtn.addEventListener('click', function () {
+                var input = document.getElementById('galPrivateLink');
+                if (!input || !input.value) return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(input.value).then(function () {
+                        if (typeof window.admToast === 'function') window.admToast('Link copiado.', 'success');
+                    });
+                } else {
+                    input.select();
+                    document.execCommand('copy');
+                }
+            });
+        }
+
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', function () {
+                selectMode = !selectMode;
+                if (!selectMode) {
+                    selectedPhotoIds = {};
+                    syncCardSelection();
+                }
+                syncSelectionUi();
+            });
+        }
+
+        if (selectPageBtn) {
+            selectPageBtn.addEventListener('click', function () {
+                var start = (currentAlbumPage - 1) * PHOTO_PAGE_SIZE;
+                albumPhotos.slice(start, start + PHOTO_PAGE_SIZE).forEach(function (photo) {
+                    selectedPhotoIds[photo.id] = 1;
+                });
+                syncCardSelection();
+            });
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                selectedPhotoIds = {};
+                syncCardSelection();
+            });
+        }
+
+        function syncTransferDestination() {
+            var mode = (form.querySelector('input[name="destination_mode"]:checked') || {}).value || 'existing';
+            var existing = document.getElementById('galTransferExistingFields');
+            var neu = document.getElementById('galTransferNewFields');
+            var target = document.getElementById('galTransferTarget');
+            var title = document.getElementById('galTransferNewTitle');
+            if (existing) existing.hidden = mode !== 'existing';
+            if (neu) neu.hidden = mode !== 'new';
+            if (target) {
+                target.required = mode === 'existing';
+                if (mode !== 'existing') target.value = '';
+            }
+            if (title) title.required = mode === 'new';
+            if (mode === 'existing') syncTransferSselectLabel();
+            if (mode === 'new') syncTransferNewPrivate();
+        }
+
+        function syncTransferNewPrivate() {
+            var isPrivate = document.getElementById('galTransferNewPrivate');
+            var published = document.getElementById('galTransferNewPublished');
+            var publishField = document.getElementById('galTransferPublishField');
+            var publishRow = document.getElementById('galTransferPublishRow');
+            var wrap = document.getElementById('galTransferNewPrivatePasswordWrap');
+            var password = document.getElementById('galTransferNewPassword');
+            if (!isPrivate || !wrap || !password) return;
+            var on = !!isPrivate.checked;
+            wrap.hidden = !on;
+            password.required = on;
+            if (!on) password.value = '';
+            if (published) {
+                if (on) {
+                    published.checked = false;
+                    published.disabled = true;
+                } else {
+                    published.disabled = false;
+                }
+            }
+            if (publishField) {
+                publishField.hidden = on;
+                if (publishField.parentElement) {
+                    publishField.parentElement.classList.toggle('is-single', on);
+                }
+            }
+            if (publishRow) publishRow.classList.toggle('is-disabled', on);
+        }
+
+        function normalizeSearch(value) {
+            return String(value || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+        }
+
+        function syncTransferSselectLabel() {
+            var root = document.querySelector('[data-transfer-sselect]');
+            if (!root) return;
+            var select = root.querySelector('.adm-sselect__native');
+            var input = root.querySelector('.adm-sselect__input');
+            if (!select || !input) return;
+            var option = select.options[select.selectedIndex];
+            input.value = option && option.value ? option.textContent : '';
+        }
+
+        function buildTransferSselectOptions() {
+            var root = document.querySelector('[data-transfer-sselect]');
+            if (!root) return;
+            var select = root.querySelector('.adm-sselect__native');
+            var menu = root.querySelector('.adm-sselect__menu');
+            if (!select || !menu) return;
+            var currentValue = String(select.value || '');
+            menu.innerHTML = '';
+
+            Array.prototype.forEach.call(select.options, function (option) {
+                if (!option.value) return;
+                var li = document.createElement('li');
+                li.setAttribute('role', 'presentation');
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'adm-sselect__option' + (String(option.value) === currentValue ? ' is-selected' : '');
+                btn.setAttribute('role', 'option');
+                btn.setAttribute('data-value', option.value);
+                btn.setAttribute('data-search', option.getAttribute('data-search') || option.textContent);
+                btn.setAttribute('aria-selected', String(option.value) === currentValue ? 'true' : 'false');
+
+                var title = document.createElement('span');
+                title.className = 'adm-sselect__option-title';
+                title.textContent = option.textContent;
+                btn.appendChild(title);
+
+                var tags = document.createElement('span');
+                tags.className = 'adm-sselect__tags';
+                var date = option.getAttribute('data-date') || '';
+                var photos = option.getAttribute('data-photos') || '';
+                if (date) {
+                    var dateTag = document.createElement('span');
+                    dateTag.className = 'adm-sselect__tag';
+                    dateTag.textContent = date;
+                    tags.appendChild(dateTag);
+                }
+                if (photos) {
+                    var photosTag = document.createElement('span');
+                    photosTag.className = 'adm-sselect__tag';
+                    photosTag.textContent = photos;
+                    tags.appendChild(photosTag);
+                }
+                if (tags.childNodes.length) btn.appendChild(tags);
+
+                btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+                btn.addEventListener('click', function () {
+                    select.value = option.value;
+                    syncTransferSselectLabel();
+                    closeTransferSselect();
+                    filterTransferSselect('');
+                });
+
+                li.appendChild(btn);
+                menu.appendChild(li);
+            });
+            syncTransferSselectLabel();
+        }
+
+        function filterTransferSselect(query) {
+            var root = document.querySelector('[data-transfer-sselect]');
+            if (!root) return;
+            var empty = root.querySelector('.adm-sselect__empty');
+            var q = normalizeSearch(query);
+            var visible = 0;
+            root.querySelectorAll('.adm-sselect__option').forEach(function (option) {
+                var match = !q || normalizeSearch(option.getAttribute('data-search')).indexOf(q) !== -1;
+                option.hidden = !match;
+                option.classList.toggle('is-active', false);
+                if (match) visible += 1;
+            });
+            if (empty) empty.hidden = visible > 0;
+        }
+
+        function openTransferSselect() {
+            var root = document.querySelector('[data-transfer-sselect]');
+            if (!root) return;
+            var panel = root.querySelector('.adm-sselect__panel');
+            var input = root.querySelector('.adm-sselect__input');
+            root.classList.add('is-open');
+            if (panel) panel.hidden = false;
+            if (input) input.setAttribute('aria-expanded', 'true');
+            filterTransferSselect(input ? input.value : '');
+        }
+
+        function closeTransferSselect() {
+            var root = document.querySelector('[data-transfer-sselect]');
+            if (!root) return;
+            var panel = root.querySelector('.adm-sselect__panel');
+            var input = root.querySelector('.adm-sselect__input');
+            root.classList.remove('is-open');
+            if (panel) panel.hidden = true;
+            if (input) input.setAttribute('aria-expanded', 'false');
+            syncTransferSselectLabel();
+        }
+
+        (function initTransferSselect() {
+            var root = document.querySelector('[data-transfer-sselect]');
+            if (!root) return;
+            var input = root.querySelector('.adm-sselect__input');
+            var toggle = root.querySelector('.adm-sselect__toggle');
+            buildTransferSselectOptions();
+
+            if (input) {
+                input.addEventListener('focus', openTransferSselect);
+                input.addEventListener('input', function () {
+                    openTransferSselect();
+                    filterTransferSselect(input.value);
+                });
+                input.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') {
+                        closeTransferSselect();
+                        input.blur();
+                    }
+                });
+            }
+            if (toggle) {
+                toggle.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    if (root.classList.contains('is-open')) closeTransferSselect();
+                    else {
+                        openTransferSselect();
+                        if (input) input.focus();
+                    }
+                });
+            }
+            document.addEventListener('click', function (e) {
+                if (!root.contains(e.target)) closeTransferSselect();
+            });
+        })();
+
+        if (openTransferBtn) {
+            openTransferBtn.addEventListener('click', function () {
+                var count = selectedCount();
+                if (!count) return;
+                document.getElementById('album-transfer-subtitle').textContent =
+                    count + ' foto' + (count === 1 ? '' : 's') + ' selecionada' + (count === 1 ? '' : 's');
+                syncTransferDestination();
+                syncTransferNewPrivate();
+                syncTransferSselectLabel();
+                admOpenDialog('album-transfer-modal');
+            });
+        }
+
+        if (form) {
+            Array.prototype.forEach.call(form.querySelectorAll('input[name="destination_mode"]'), function (input) {
+                input.addEventListener('change', syncTransferDestination);
+            });
+            var newPrivate = document.getElementById('galTransferNewPrivate');
+            if (newPrivate) newPrivate.addEventListener('change', syncTransferNewPrivate);
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var ids = Object.keys(selectedPhotoIds).map(Number);
+                if (!ids.length) return;
+
+                var submitBtn = document.getElementById('galTransferSubmit');
+                if (submitBtn) submitBtn.disabled = true;
+
+                var body = new FormData(form);
+                ids.forEach(function (id) { body.append('photo_ids[]', String(id)); });
+
+                fetch(transferUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: body,
+                    credentials: 'same-origin'
+                }).then(function (r) {
+                    return r.json().then(function (data) {
+                        if (!r.ok) {
+                            var msg = (data && data.message) || 'Não foi possível transferir as fotos.';
+                            if (data && data.errors) {
+                                var first = Object.keys(data.errors)[0];
+                                if (first) msg = data.errors[first][0];
+                            }
+                            throw new Error(msg);
+                        }
+                        return data;
+                    });
+                }).then(function (data) {
+                    if (data.action === 'move') {
+                        var removed = {};
+                        (data.photo_ids || ids).forEach(function (id) { removed[id] = 1; });
+                        albumPhotos = albumPhotos.filter(function (photo) { return !removed[photo.id]; });
+                        albumPhotoCount = albumPhotos.length;
+                        albumPageCache = {};
+                        selectedPhotoIds = {};
+                        selectMode = false;
+                        if (albumCount) {
+                            albumCount.textContent = albumPhotoCount + ' foto' + (albumPhotoCount !== 1 ? 's' : '');
+                        }
+                        showAlbumPage(Math.min(currentAlbumPage, albumTotalPages()), { scroll: false });
+                        syncSelectionUi();
+                    } else {
+                        selectedPhotoIds = {};
+                        selectMode = false;
+                        syncCardSelection();
+                    }
+                    admCloseDialog('album-transfer-modal');
+                    if (typeof window.admToast === 'function') {
+                        window.admToast(data.message || 'Fotos transferidas.', 'success');
+                    }
+                    if (data.action === 'copy' && data.target && data.target.url) {
+                        // Mantém o usuário no álbum atual após copiar.
+                    }
+                }).catch(function (err) {
+                    if (typeof window.admToast === 'function') {
+                        window.admToast(err.message || 'Erro ao transferir.', 'error');
+                    } else {
+                        alert(err.message || 'Erro ao transferir.');
+                    }
+                }).finally(function () {
+                    if (submitBtn) submitBtn.disabled = false;
+                });
+            });
+        }
+
+        syncSelectionUi();
     })();
 
     showAlbumPage(1, { scroll: false });
