@@ -197,15 +197,42 @@
         else if (form) { form.submit(); }
     });
 
+    var admBodyScrollLocks = 0;
+    var admBodyScrollY = 0;
+
+    window.admLockBodyScroll = function () {
+        if (admBodyScrollLocks === 0) {
+            admBodyScrollY = window.scrollY || window.pageYOffset || 0;
+            document.documentElement.classList.add('adm-modal-open');
+            document.body.classList.add('adm-modal-open');
+            document.body.style.top = '-' + admBodyScrollY + 'px';
+        }
+        admBodyScrollLocks += 1;
+    };
+
+    window.admUnlockBodyScroll = function () {
+        admBodyScrollLocks = Math.max(0, admBodyScrollLocks - 1);
+        if (admBodyScrollLocks > 0) return;
+        document.documentElement.classList.remove('adm-modal-open');
+        document.body.classList.remove('adm-modal-open');
+        document.body.style.top = '';
+        window.scrollTo(0, admBodyScrollY || 0);
+    };
+
     function admOpenDialog(id) {
         var d = document.getElementById(id);
-        if (d && typeof d.showModal === 'function') { d.showModal(); }
-        else if (d) { d.setAttribute('open', 'open'); }
+        if (!d) return;
+        window.admLockBodyScroll();
+        if (typeof d.showModal === 'function') { d.showModal(); }
+        else { d.setAttribute('open', 'open'); }
     }
     function admCloseDialog(id) {
         var d = document.getElementById(id);
         if (d && typeof d.close === 'function') { d.close(); }
-        else if (d) { d.removeAttribute('open'); }
+        else if (d) {
+            d.removeAttribute('open');
+            window.admUnlockBodyScroll();
+        }
         if (id === 'adm-confirm-modal') {
             admConfirmPendingForm = null;
             admConfirmPendingCallback = null;
@@ -217,6 +244,12 @@
             d.close();
         }
     });
+    document.addEventListener('close', function (e) {
+        var d = e.target;
+        if (d && d.tagName === 'DIALOG' && d.classList.contains('adm-dialog')) {
+            window.admUnlockBodyScroll();
+        }
+    }, true);
 
     (function () {
         var stack = document.getElementById('admToastStack');

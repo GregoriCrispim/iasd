@@ -8,6 +8,7 @@ use App\Models\GalleryAlbum;
 use App\Models\GalleryFaceDescriptor;
 use App\Models\GalleryPhoto;
 use App\Models\User;
+use App\Services\GalleryCarouselBuilder;
 use App\Services\GalleryImageProcessor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -370,6 +371,12 @@ class GalleryAlbumController extends Controller
 
         if ($skipped > 0) {
             $message .= " {$skipped} arquivo(s) ignorado(s).";
+        }
+
+        try {
+            app(GalleryCarouselBuilder::class)->regenerateIfAuto();
+        } catch (\Throwable $exception) {
+            report($exception);
         }
 
         if ($request->expectsJson()) {

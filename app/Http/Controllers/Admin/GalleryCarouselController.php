@@ -102,7 +102,9 @@ class GalleryCarouselController extends Controller
         $settings->save();
 
         $fresh = $settings->fresh();
-        $slides = $this->builder->preview($fresh);
+        // Salvar a config já materializa um novo snapshot (não espera visita pública).
+        $slides = $this->builder->runAlgorithm($fresh);
+        $fresh = $fresh->fresh();
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -149,6 +151,27 @@ class GalleryCarouselController extends Controller
         return redirect()
             ->route('admin.galeria.carousel')
             ->with('success', 'Carrossel personalizado a partir da montagem atual.');
+    }
+
+    public function runAlgorithm(Request $request): RedirectResponse|JsonResponse
+    {
+        $this->authorizeCarousel($request);
+
+        $settings = GalleryCarouselSetting::current();
+        $slides = $this->builder->runAlgorithm($settings);
+        $fresh = $settings->fresh();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Algoritmo executado. Nova montagem do carrossel gerada.',
+                'settings' => $fresh->toAdminArray(),
+                'slides' => $slides,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.galeria.carousel')
+            ->with('success', 'Algoritmo executado. Nova montagem do carrossel gerada.');
     }
 
     public function albumPhotos(Request $request, GalleryAlbum $album): JsonResponse

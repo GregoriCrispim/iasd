@@ -35,6 +35,25 @@ body.adm {
     -webkit-font-smoothing: antialiased;
 }
 
+html.adm-modal-open,
+body.adm.adm-modal-open {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+body.adm.adm-modal-open {
+    position: fixed;
+    left: 0;
+    right: 0;
+    width: 100%;
+}
+.adm dialog.adm-dialog {
+    overscroll-behavior: contain;
+}
+.adm dialog.adm-dialog::backdrop {
+    overscroll-behavior: none;
+    touch-action: none;
+}
+
 a { color: var(--adm-primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 

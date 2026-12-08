@@ -8,6 +8,7 @@
     const urls = {
         settings: root.dataset.settingsUrl,
         preview: root.dataset.previewUrl,
+        run: root.dataset.runUrl,
         store: root.dataset.storeUrl,
         frame: root.dataset.frameUrl,
         destroyPhotoTpl: root.dataset.destroyPhotoUrlTemplate,
@@ -21,6 +22,7 @@
     let settingsSnapshot = null;
     let editingSettings = false;
     let savingSettings = false;
+    let runningAlgorithm = false;
     let liveIndex = 0;
     let liveTimer = null;
     let frameDraft = null;
@@ -349,6 +351,34 @@
         }
     }
 
+    async function runAlgorithm() {
+        if (runningAlgorithm || !urls.run) return;
+        runningAlgorithm = true;
+        const btn = document.getElementById('admCarouselRunAlgorithm');
+        if (btn) {
+            btn.disabled = true;
+            btn.setAttribute('aria-busy', 'true');
+        }
+        try {
+            const data = await request(urls.run, {
+                method: 'POST',
+                headers: headers(true),
+                body: JSON.stringify({}),
+            });
+            if (data.settings) applySettingsToForm(data.settings);
+            setSlides(data.slides || []);
+            toast(data.message || 'Algoritmo executado.');
+        } catch (err) {
+            toast(err.message, 'error');
+        } finally {
+            runningAlgorithm = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+            }
+        }
+    }
+
     async function removePhoto(photoId) {
         if (!confirm('Remover esta foto do carrossel?')) return;
         const stayNear = liveIndex;
@@ -369,13 +399,18 @@
     }
 
     function openDialog(dialog) {
+        if (window.admLockBodyScroll) window.admLockBodyScroll();
         if (typeof dialog.showModal === 'function') dialog.showModal();
         else dialog.setAttribute('open', 'open');
     }
 
     function closeDialog(dialog) {
-        if (typeof dialog.close === 'function') dialog.close();
-        else dialog.removeAttribute('open');
+        if (typeof dialog.close === 'function') {
+            dialog.close(); // o listener global 'close' libera o scroll do body
+            return;
+        }
+        dialog.removeAttribute('open');
+        if (window.admUnlockBodyScroll) window.admUnlockBodyScroll();
     }
 
     function openFrameModal(slide, options) {
@@ -683,6 +718,7 @@
     els.albumSource.addEventListener('change', syncConditionalFields);
     els.photoStrategy.addEventListener('change', syncConditionalFields);
     document.getElementById('admCarouselRefreshPreview').addEventListener('click', refreshPreview);
+    document.getElementById('admCarouselRunAlgorithm').addEventListener('click', runAlgorithm);
     document.getElementById('admCarouselOpenAdd').addEventListener('click', openAddModal);
 
     els.livePrev.addEventListener('click', () => showLive(liveIndex - 1, true));

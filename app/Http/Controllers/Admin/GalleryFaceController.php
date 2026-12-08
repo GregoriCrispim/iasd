@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\GalleryAlbum;
 use App\Models\GalleryPhoto;
 use App\Services\Face\FaceDescriptorService;
+use App\Services\GalleryCarouselBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -114,10 +115,21 @@ class GalleryFaceController extends Controller
             'meta_json' => $meta,
         ])->save();
 
+        // Ao atingir 100% da indexação do álbum, regenera o snapshot do carrossel.
+        $progress = $album->faceIndexProgress();
+        if (! empty($progress['complete'])) {
+            try {
+                app(GalleryCarouselBuilder::class)->regenerateIfAuto();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return response()->json([
             'photo_id' => $photo->id,
             'status' => $status,
             'faces' => $stored,
+            'album_face_complete' => (bool) ($progress['complete'] ?? false),
         ]);
     }
 }

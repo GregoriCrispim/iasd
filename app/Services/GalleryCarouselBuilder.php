@@ -15,45 +15,71 @@ class GalleryCarouselBuilder
     protected array $fileExistsCache = [];
 
     /**
-     * Resolve o carrossel público/admin conforme as configurações.
+     * Resolve o carrossel público: sempre lê o snapshot persistido.
+     * O algoritmo só roda em Executar / salvar config / upload / indexação.
      *
      * @return list<array<string, mixed>>
      */
     public function build(?GalleryCarouselSetting $settings = null, bool $stable = false): array
     {
-        $settings ??= GalleryCarouselSetting::current();
-
-        if ($settings->isManual()) {
-            return $this->fromStoredSlides();
-        }
-
-        $items = $this->buildAuto($settings, shuffle: ! $stable && $settings->reshuffle_on_view);
-
-        return $this->applyStoredFrames($items);
+        return $this->fromStoredSlides();
     }
 
     /**
-     * Snapshot estável para o painel (não embaralha a cada refresh).
+     * Snapshot atual do painel admin (o que está gravado).
      *
      * @return list<array<string, mixed>>
      */
     public function preview(GalleryCarouselSetting $settings): array
     {
-        if ($settings->isManual()) {
-            return $this->fromStoredSlides();
-        }
-
-        return $this->applyStoredFrames($this->buildAuto($settings, shuffle: false));
+        return $this->fromStoredSlides();
     }
 
     /**
-     * Materializa o carrossel automático atual como lista manual.
+     * Executa o algoritmo, persiste os slides e volta ao modo automático.
+     * Aleatoriedade fica “congelada” até a próxima execução.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function runAlgorithm(GalleryCarouselSetting $settings): array
+    {
+        if ($settings->mode !== GalleryCarouselSetting::MODE_AUTO) {
+            $settings->update(['mode' => GalleryCarouselSetting::MODE_AUTO]);
+            $settings->refresh();
+        }
+
+        $shuffle = $settings->photo_strategy === GalleryCarouselSetting::PHOTO_STRATEGY_RANDOM
+            || (bool) $settings->reshuffle_on_view;
+
+        $items = $this->applyStoredFrames($this->buildAuto($settings, shuffle: $shuffle));
+        $this->persistSlides($items);
+
+        return $this->fromStoredSlides();
+    }
+
+    /**
+     * Regenera o carrossel somente se estiver em modo automático.
+     * Usado após upload e ao concluir indexação facial.
+     */
+    public function regenerateIfAuto(?GalleryCarouselSetting $settings = null): void
+    {
+        $settings ??= GalleryCarouselSetting::current();
+
+        if (! $settings->isAuto()) {
+            return;
+        }
+
+        $this->runAlgorithm($settings);
+    }
+
+    /**
+     * Materializa o carrossel atual (snapshot) como lista manual.
      *
      * @return Collection<int, GalleryCarouselSlide>
      */
     public function materializeAsManual(GalleryCarouselSetting $settings): Collection
     {
-        $items = $this->preview($settings);
+        $items = $this->fromStoredSlides();
 
         return DB::transaction(function () use ($items, $settings) {
             GalleryCarouselSlide::query()->delete();
@@ -72,6 +98,26 @@ class GalleryCarouselBuilder
             $settings->update(['mode' => GalleryCarouselSetting::MODE_MANUAL]);
 
             return $slides->load('photo.album');
+        });
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     */
+    protected function persistSlides(array $items): void
+    {
+        DB::transaction(function () use ($items) {
+            GalleryCarouselSlide::query()->delete();
+
+            foreach (array_values($items) as $index => $item) {
+                GalleryCarouselSlide::create([
+                    'gallery_photo_id' => (int) $item['photo_id'],
+                    'sort_order' => $index + 1,
+                    'position_x' => $item['position_x'] ?? 50,
+                    'position_y' => $item['position_y'] ?? 50,
+                    'zoom' => $item['zoom'] ?? 1,
+                ]);
+            }
         });
     }
 

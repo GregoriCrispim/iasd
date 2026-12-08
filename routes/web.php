@@ -163,6 +163,7 @@ Route::middleware(['auth:admin'])
             Route::get('/galeria/carrossel', [GalleryCarouselController::class, 'index'])->name('galeria.carousel');
             Route::get('/galeria/carrossel/preview', [GalleryCarouselController::class, 'preview'])->name('galeria.carousel.preview');
             Route::put('/galeria/carrossel/config', [GalleryCarouselController::class, 'updateSettings'])->name('galeria.carousel.settings');
+            Route::post('/galeria/carrossel/executar', [GalleryCarouselController::class, 'runAlgorithm'])->name('galeria.carousel.run');
             Route::post('/galeria/carrossel/personalizar', [GalleryCarouselController::class, 'materialize'])->name('galeria.carousel.materialize');
             Route::get('/galeria/carrossel/albuns/{album}/fotos', [GalleryCarouselController::class, 'albumPhotos'])->name('galeria.carousel.album-photos');
             Route::post('/galeria/carrossel', [GalleryCarouselController::class, 'store'])->name('galeria.carousel.store');

@@ -24,6 +24,7 @@
         class="adm-carousel"
         data-settings-url="{{ route('admin.galeria.carousel.settings') }}"
         data-preview-url="{{ route('admin.galeria.carousel.preview') }}"
+        data-run-url="{{ route('admin.galeria.carousel.run') }}"
         data-store-url="{{ route('admin.galeria.carousel.store') }}"
         data-frame-url="{{ route('admin.galeria.carousel.frame') }}"
         data-destroy-photo-url-template="{{ url('/admin/galeria/carrossel/foto') }}/__ID__"
@@ -52,7 +53,7 @@
                                 @checked(!empty($settings['reshuffle_on_view']))
                             >
                             <span class="adm-carousel__switch-track" aria-hidden="true"></span>
-                            <span class="adm-carousel__switch-text">Embaralhar a cada visita</span>
+                            <span class="adm-carousel__switch-text">Embaralhar a cada execução</span>
                         </label>
                         <button type="button" class="btn btn-secondary" id="admCarouselEditSettings">
                             <i class="bi bi-pencil"></i> Editar
@@ -67,7 +68,7 @@
                             <div class="adm-sselect" data-settings-sselect data-select-id="cfgAlbumSource">
                                 <select id="cfgAlbumSource" class="adm-sselect__native" tabindex="-1" aria-hidden="true">
                                     <option value="recent" @selected(($settings['album_source'] ?? '') === 'recent')>Últimos álbuns publicados</option>
-                                    <option value="selected" @selected(($settings['album_source'] ?? '') === 'selected')>Álbuns que eu escolher</option>
+                                    <option value="selected" @selected(($settings['album_source'] ?? '') === 'selected')>Seleção personalizada</option>
                                 </select>
                                 <div class="adm-sselect__control">
                                     <input type="text" class="adm-sselect__input" placeholder="Selecione…" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-labelledby="cfgAlbumSourceLabel">
@@ -109,7 +110,7 @@
                         </div>
 
                         <div class="field adm-carousel__field">
-                            <label for="cfgTargetCount">Total <span class="text-muted">(0=∞)</span></label>
+                            <label for="cfgTargetCount">Total</label>
                             <input id="cfgTargetCount" class="input" type="number" min="0" max="500" value="{{ $settings['target_count'] ?? 10 }}">
                         </div>
 
@@ -168,6 +169,9 @@
                     <div class="adm-carousel__preview-actions">
                         <button type="button" class="btn btn-secondary btn-sm" id="admCarouselRefreshPreview">
                             <i class="bi bi-arrow-clockwise"></i> Atualizar
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="admCarouselRunAlgorithm" title="Rodar o algoritmo e gerar uma nova montagem">
+                            <i class="bi bi-play-fill"></i> Executar algoritmo
                         </button>
                         <button type="button" class="btn btn-sm" id="admCarouselOpenAdd">
                             <i class="bi bi-plus-lg"></i> Adicionar
