@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Perguntas Frequentes')
+@section('title', 'IASD Central de Brasília | Perguntas Frequentes')
 
 @section('meta-description', 'Encontre respostas para as perguntas mais frequentes sobre a IASD Central de Brasília. Horários, programações, estudos bíblicos e mais.')
-@section('og-title', 'Perguntas Frequentes - IASD Central de Brasília')
+@section('og-title', 'Perguntas Frequentes | IASD Central de Brasília')
 @section('og-description', 'Dúvidas sobre nossa igreja? Encontre respostas aqui!')
 @section('page-name', 'FAQ')
 

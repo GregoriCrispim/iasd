@@ -54,13 +54,13 @@ class CmsPageController extends Controller
             'cms_enabled' => $request->boolean('cms_enabled'),
         ]);
 
-        return redirect()->route('admin.pages.index')->with('success', 'Página atualizada.');
+        return redirect()->route('admin.cms.index', ['tab' => 'pages'])->with('success', 'Página atualizada.');
     }
 
     public function sync(): RedirectResponse
     {
         Artisan::call('cms:sync-pages');
 
-        return redirect()->route('admin.pages.index')->with('success', 'Páginas sincronizadas a partir das rotas.');
+        return redirect()->route('admin.cms.index', ['tab' => 'pages'])->with('success', 'Páginas sincronizadas a partir das rotas.');
     }
 }

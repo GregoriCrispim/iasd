@@ -1,14 +1,14 @@
 @extends('admin.layout')
 
 @php
-    $activeNav = 'blocks';
+    $activeNav = 'cms';
     $editing = $block->exists;
 @endphp
 @section('title', $editing ? 'Editar bloco' : 'Novo bloco')
 @section('heading', $editing ? 'Editar bloco' : 'Novo bloco')
 
 @section('actions')
-    <a href="{{ route('admin.blocks.index') }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
+    <a href="{{ route('admin.cms.index', ['tab' => 'blocks']) }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
 @endsection
 
 @section('content')
@@ -42,7 +42,7 @@
 
                 <div class="form-actions">
                     <button type="submit" class="btn"><i class="bi bi-check-lg"></i> Salvar</button>
-                    <a href="{{ route('admin.blocks.index') }}" class="btn btn-secondary">Cancelar</a>
+                    <a href="{{ route('admin.cms.index', ['tab' => 'blocks']) }}" class="btn btn-secondary">Cancelar</a>
                 </div>
             </form>
         </div>

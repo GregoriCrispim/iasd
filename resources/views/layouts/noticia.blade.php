@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <!-- Meta Tags Básicas -->
-    <meta name="description" content="@yield('meta-description', 'IASD Central de Brasília - Uma comunidade de fé, amor e esperança. Encontre estudos bíblicos, programações, eventos e mais.')">
+    <meta name="description" content="@yield('meta-description', 'IASD Central de Brasília | Uma comunidade de fé, amor e esperança. Encontre estudos bíblicos, programações, eventos e mais.')">
     <meta name="keywords" content="IASD, Igreja Adventista, Brasília, estudo bíblico, escola sabatina, programações, eventos, adventista, igreja, culto">
     <meta name="author" content="IASD Central de Brasília">
     <meta name="robots" content="index, follow">

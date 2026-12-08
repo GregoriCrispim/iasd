@@ -1,10 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Ministério da Mulher')
+@section('title', 'IASD Central de Brasília | Ministério da Mulher')
 
 @section('meta-description', 'Ministério da Mulher da IASD Central de Brasília. Conheça nossa filosofia, missão, objetivos, atividades para 2026, calendário e muito mais.')
-@section('og-title', 'Ministério da Mulher - Mulher Plena')
-@section('og-description', 'Mulher Plena - Ministério da Mulher da IASD Central de Brasília. Filosofia, missão, objetivos e atividades para 2026.')
+@section('og-title', 'Ministério da Mulher | Mulher Plena')
+@section('og-description', 'Mulher Plena | Ministério da Mulher da IASD Central de Brasília. Filosofia, missão, objetivos e atividades para 2026.')
 @section('page-name', 'Ministério da Mulher')
 
 @push('styles')

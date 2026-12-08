@@ -1,7 +1,7 @@
 @extends('admin.layout')
 
 @php $activeNav = 'galeria'; @endphp
-@section('title', 'Reconhecimento facial — '.$album->title)
+@section('title', 'Reconhecimento facial | '.$album->title)
 @section('heading', 'Reconhecimento facial')
 
 @section('actions')

@@ -60,10 +60,10 @@
                 @endif
                 @if ($isCmsUser ?? false)
                     <a href="{{ route('admin.revisions.create') }}" class="btn"><i class="bi bi-plus-lg"></i> Nova revisão</a>
-                    <a href="{{ route('admin.revisions.index') }}" class="btn btn-secondary"><i class="bi bi-pencil-square"></i> Ver revisões</a>
+                    <a href="{{ route('admin.cms.index', ['tab' => 'revisions']) }}" class="btn btn-secondary"><i class="bi bi-pencil-square"></i> Ver revisões</a>
                 @endif
                 @if (($isSuper ?? false) || ($isManager ?? false))
-                    <a href="{{ route('admin.approvals.index') }}" class="btn btn-secondary"><i class="bi bi-inbox"></i> Aprovações</a>
+                    <a href="{{ route('admin.cms.index', ['tab' => 'approvals']) }}" class="btn btn-secondary"><i class="bi bi-inbox"></i> Aprovações</a>
                 @endif
             </div>
         </div>

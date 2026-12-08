@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="utf-8">
-    <title>Meu Talento — Relatório de Inscritos</title>
+    <title>Meu Talento | Relatório de Inscritos</title>
     <style>
         @page {
             margin: 18mm 14mm 20mm 14mm;

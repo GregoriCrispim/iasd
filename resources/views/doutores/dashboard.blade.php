@@ -5,7 +5,7 @@
     $palette = ['#2563eb', '#16a34a', '#d97706', '#7e22ce'];
 @endphp
 @section('title', 'Indicadores')
-@section('heading', 'Indicadores — últimos 12 meses')
+@section('heading', 'Indicadores | últimos 12 meses')
 
 @push('styles')
 <style>

@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Rádio e TV Novo Tempo')
+@section('title', 'IASD Central de Brasília | Rádio e TV Novo Tempo')
 
 @section('meta-description', 'Assista Rádio e TV Novo Tempo. Programação cristã 24h com estudos bíblicos, entrevistas, música e muito mais na IASD Central de Brasília.')
-@section('og-title', 'Rádio e TV Novo Tempo - IASD Central de Brasília')
+@section('og-title', 'Rádio e TV Novo Tempo | IASD Central de Brasília')
 @section('og-description', 'Programação cristã edificante 24 horas por dia. Assista agora!')
 @section('page-name', 'Rádio e TV Novo Tempo')
 

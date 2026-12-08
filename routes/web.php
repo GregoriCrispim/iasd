@@ -6,11 +6,13 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CampaignMetricsController;
 use App\Http\Controllers\Admin\CmsBlockController;
 use App\Http\Controllers\Admin\CmsCompareController;
+use App\Http\Controllers\Admin\CmsHubController;
 use App\Http\Controllers\Admin\CmsPageController;
 use App\Http\Controllers\Admin\CmsPreviewController;
 use App\Http\Controllers\Admin\CmsRevisionController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GalleryAlbumController;
+use App\Http\Controllers\Admin\GalleryCarouselController;
 use App\Http\Controllers\Admin\GalleryFaceController;
 use App\Http\Controllers\Admin\UploadsController;
 use App\Http\Controllers\Admin\UserController;
@@ -27,6 +29,7 @@ use App\Http\Controllers\Doutores\CadastroPublicoController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SpiritualGiftsController;
 use App\Http\Controllers\VolunteerApplicationController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -82,8 +85,13 @@ Route::middleware(['auth:admin'])
             Route::get('/cms/preview/{cmsRevision}', [CmsPreviewController::class, 'show'])->name('cms.preview');
             Route::get('/cms/compare/{cmsRevision}', [CmsCompareController::class, 'show'])->name('cms.compare');
 
+            // Hub CMS (revisões, aprovações, blocos e páginas em abas)
+            Route::get('/cms', [CmsHubController::class, 'index'])->name('cms.index');
+
             // Revisões (todos os papéis CMS; escopo aplicado no controller)
-            Route::get('/cms/revisions', [CmsRevisionController::class, 'index'])->name('revisions.index');
+            Route::get('/cms/revisions', function (Request $request) {
+                return redirect()->route('admin.cms.index', array_merge($request->query(), ['tab' => 'revisions']));
+            })->name('revisions.index');
             Route::get('/cms/revisions/create', [CmsRevisionController::class, 'create'])->name('revisions.create');
             Route::post('/cms/revisions', [CmsRevisionController::class, 'store'])->name('revisions.store');
             Route::get('/cms/revisions/{revision}/edit', [CmsRevisionController::class, 'edit'])->name('revisions.edit');
@@ -96,7 +104,9 @@ Route::middleware(['auth:admin'])
 
             // Aprovações (super-admin, admin e gestor)
             Route::middleware('role:super_admin,admin,manager')->group(function () {
-                Route::get('/cms/approvals', [ApprovalsController::class, 'index'])->name('approvals.index');
+                Route::get('/cms/approvals', function (Request $request) {
+                    return redirect()->route('admin.cms.index', array_merge($request->query(), ['tab' => 'approvals']));
+                })->name('approvals.index');
                 Route::post('/cms/approvals/{revision}/approve', [ApprovalsController::class, 'approve'])->name('approvals.approve');
                 Route::post('/cms/approvals/{revision}/reject', [ApprovalsController::class, 'reject'])->name('approvals.reject');
 
@@ -109,12 +119,16 @@ Route::middleware(['auth:admin'])
 
             // Super Admin e Admin
             Route::middleware('role:super_admin,admin')->group(function () {
-                Route::get('/cms/pages', [CmsPageController::class, 'index'])->name('pages.index');
+                Route::get('/cms/pages', function (Request $request) {
+                    return redirect()->route('admin.cms.index', array_merge($request->query(), ['tab' => 'pages']));
+                })->name('pages.index');
                 Route::post('/cms/pages/sync', [CmsPageController::class, 'sync'])->name('pages.sync');
                 Route::get('/cms/pages/{page}/edit', [CmsPageController::class, 'edit'])->name('pages.edit');
                 Route::put('/cms/pages/{page}', [CmsPageController::class, 'update'])->name('pages.update');
 
-                Route::get('/cms/blocks', [CmsBlockController::class, 'index'])->name('blocks.index');
+                Route::get('/cms/blocks', function (Request $request) {
+                    return redirect()->route('admin.cms.index', array_merge($request->query(), ['tab' => 'blocks']));
+                })->name('blocks.index');
                 Route::get('/cms/blocks/create', [CmsBlockController::class, 'create'])->name('blocks.create');
                 Route::post('/cms/blocks', [CmsBlockController::class, 'store'])->name('blocks.store');
                 Route::get('/cms/blocks/{block}/edit', [CmsBlockController::class, 'edit'])->name('blocks.edit');
@@ -143,6 +157,16 @@ Route::middleware(['auth:admin'])
             Route::get('/galeria', [GalleryAlbumController::class, 'index'])->name('galeria.index');
             Route::get('/galeria/create', [GalleryAlbumController::class, 'create'])->name('galeria.create');
             Route::post('/galeria', [GalleryAlbumController::class, 'store'])->name('galeria.store');
+            Route::post('/galeria/merge', [GalleryAlbumController::class, 'merge'])->name('galeria.merge');
+
+            // Carrossel público
+            Route::get('/galeria/carrossel', [GalleryCarouselController::class, 'index'])->name('galeria.carousel');
+            Route::get('/galeria/carrossel/albuns/{album}/fotos', [GalleryCarouselController::class, 'albumPhotos'])->name('galeria.carousel.album-photos');
+            Route::post('/galeria/carrossel', [GalleryCarouselController::class, 'store'])->name('galeria.carousel.store');
+            Route::put('/galeria/carrossel/ordem', [GalleryCarouselController::class, 'reorder'])->name('galeria.carousel.reorder');
+            Route::put('/galeria/carrossel/{slide}', [GalleryCarouselController::class, 'update'])->name('galeria.carousel.update');
+            Route::delete('/galeria/carrossel/{slide}', [GalleryCarouselController::class, 'destroy'])->name('galeria.carousel.destroy');
+
             Route::get('/galeria/{album}', [GalleryAlbumController::class, 'show'])->name('galeria.show');
             Route::get('/galeria/{album}/edit', [GalleryAlbumController::class, 'edit'])->name('galeria.edit');
             Route::put('/galeria/{album}', [GalleryAlbumController::class, 'update'])->name('galeria.update');

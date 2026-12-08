@@ -1,8 +1,8 @@
 @extends('doutores.layouts.secured')
 
 @php $activeNav = 'doutores-estudos'; @endphp
-@section('title', 'Estudo — '.$estudo->nome_paciente)
-@section('heading', 'Solicitação — '.$estudo->nome_paciente)
+@section('title', 'Estudo | '.$estudo->nome_paciente)
+@section('heading', 'Solicitação | '.$estudo->nome_paciente)
 
 @section('actions')
     <a href="{{ route('doutores.estudos.index') }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Criar conta — IASD Central de Brasília')
+@section('title', 'Criar conta | IASD Central de Brasília')
 @section('meta-description', 'Cadastro de membros da IASD Central de Brasília para acesso à galeria de fotos.')
 @section('page-name', 'Criar conta')
 

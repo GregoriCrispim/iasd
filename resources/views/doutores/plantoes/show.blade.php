@@ -1,8 +1,8 @@
 @extends('doutores.layouts.secured')
 
 @php $activeNav = 'doutores-plantoes'; @endphp
-@section('title', 'Plantão — '.$plantao->hospital)
-@section('heading', 'Plantão — '.$plantao->hospital)
+@section('title', 'Plantão | '.$plantao->hospital)
+@section('heading', 'Plantão | '.$plantao->hospital)
 
 @section('actions')
     <a href="{{ route('doutores.plantoes.index') }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>

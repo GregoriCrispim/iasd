@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Solicitação de Estudo Bíblico')
+@section('title', 'IASD Central de Brasília | Solicitação de Estudo Bíblico')
 
 @section('meta-description', 'Solicite seu estudo bíblico gratuito agora. Preencha o formulário e nossa equipe entrará em contato. Estudos presenciais ou online.')
-@section('og-title', 'Solicitação de Estudo Bíblico - IASD Central de Brasília')
+@section('og-title', 'Solicitação de Estudo Bíblico | IASD Central de Brasília')
 @section('og-description', 'Dê o primeiro passo! Solicite seu estudo bíblico gratuito preenchendo o formulário.')
 @section('page-name', 'Solicitação de Estudo Bíblico')
 

@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Evidências Bíblicas')
+@section('title', 'IASD Central de Brasília | Evidências Bíblicas')
 
 @section('meta-description', 'Explore as evidências históricas e arqueológicas que confirmam a Bíblia. Estudos profundos que fortalecem sua fé na IASD Central de Brasília.')
-@section('og-title', 'Evidências Bíblicas - IASD Central de Brasília')
+@section('og-title', 'Evidências Bíblicas | IASD Central de Brasília')
 @section('og-description', 'A Bíblia é confiável! Conheça as evidências que comprovam sua veracidade histórica.')
 @section('page-name', 'Evidências Bíblicas')
 

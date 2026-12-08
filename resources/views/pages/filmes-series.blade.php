@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Filmes e Séries')
+@section('title', 'IASD Central de Brasília | Filmes e Séries')
 
 @section('meta-description', 'Confira nossa seleção de filmes cristãos e séries edificantes recomendadas pela IASD Central de Brasília. Conteúdo para toda a família.')
-@section('og-title', 'Filmes e Séries - IASD Central de Brasília')
+@section('og-title', 'Filmes e Séries | IASD Central de Brasília')
 @section('og-description', 'Entretenimento com valores cristãos. Filmes e séries para toda a família!')
 @section('page-name', 'Filmes e Séries')
 

@@ -76,7 +76,7 @@ class CmsRevisionController extends Controller
             'created_by' => $user->id,
         ]);
 
-        return redirect()->route('admin.revisions.index')->with('success', 'Rascunho salvo. Envie para aprovação quando estiver pronto.');
+        return redirect()->route('admin.cms.index', ['tab' => 'revisions'])->with('success', 'Rascunho salvo. Envie para aprovação quando estiver pronto.');
     }
 
     public function edit(Request $request, CmsRevision $revision): View
@@ -118,7 +118,7 @@ class CmsRevisionController extends Controller
 
         $revision->update($update);
 
-        return redirect()->route('admin.revisions.index')->with('success', 'Revisão atualizada.');
+        return redirect()->route('admin.cms.index', ['tab' => 'revisions'])->with('success', 'Revisão atualizada.');
     }
 
     public function submit(Request $request, CmsRevision $revision): RedirectResponse
@@ -195,7 +195,7 @@ class CmsRevisionController extends Controller
 
         $revision->delete();
 
-        return redirect()->route('admin.revisions.index')->with('success', 'Revisão removida.');
+        return redirect()->route('admin.cms.index', ['tab' => 'revisions'])->with('success', 'Revisão removida.');
     }
 
     protected function canCreate(User $user): bool
@@ -252,7 +252,7 @@ class CmsRevisionController extends Controller
         }
 
         return $query->get()->mapWithKeys(fn (CmsBlock $block) => [
-            $block->id => ($block->page?->label ? "{$block->page->label} — " : '') . $block->label . " ({$block->block_key})",
+            $block->id => ($block->page?->label ? "{$block->page->label} | " : '') . $block->label . " ({$block->block_key})",
         ]);
     }
 

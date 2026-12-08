@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Santa Ceia em Casa - IASD Central de Brasília')
+@section('title', 'Santa Ceia em Casa | IASD Central de Brasília')
 @section('meta-description', 'Solicite a Santa Ceia em sua casa. Informe seus dados e o melhor dia e horário para receber a visita pastoral.')
 @section('og-title', 'A Ceia do Senhor em minha casa')
 @section('page-name', 'Santa Ceia em Casa')

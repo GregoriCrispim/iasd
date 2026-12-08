@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Entrar — IASD Central de Brasília')
+@section('title', 'Entrar | IASD Central de Brasília')
 @section('meta-description', 'Acesse sua conta de membro da IASD Central de Brasília.')
 @section('page-name', 'Entrar')
 

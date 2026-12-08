@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Desbravadores Cruzeiro do Sul')
+@section('title', 'IASD Central de Brasília | Desbravadores Cruzeiro do Sul')
 
 @section('meta-description', 'Clube de Desbravadores Cruzeiro do Sul da IASD Central de Brasília. Formando jovens líderes com fé, serviço e espírito de aventura desde 1972.')
-@section('og-title', 'Desbravadores Cruzeiro do Sul - IASD Central de Brasília')
+@section('og-title', 'Desbravadores Cruzeiro do Sul | IASD Central de Brasília')
 @section('og-description', 'Formando jovens líderes com fé, serviço e espírito de aventura desde 1972. Participe do nosso clube!')
 @section('page-name', 'Desbravadores')
 

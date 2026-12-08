@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Clube de Desbravadores Cruzeiro do Sul celebra participação marcante em Campori APLaC 2026 - IASD Central de Brasília')
+@section('title', 'Clube de Desbravadores Cruzeiro do Sul celebra participação marcante em Campori APLaC 2026 | IASD Central de Brasília')
 
 @section('meta-description', 'Evento de quatro dias reuniu jovens para atividades de desenvolvimento pessoal, espiritual e fortalecimento comunitário; foco agora se volta para a edição sul-americana de 2027.')
 

@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - MAP (Ministério Adventista das Possibilidades)')
+@section('title', 'IASD Central de Brasília | MAP (Ministério Adventista das Possibilidades)')
 
-@section('meta-description', 'Conheça o MAP - Ministério Adventista das Possibilidades da IASD Central. Inclusão, acolhimento e participação de todos na missão da igreja: saúde mental, surdos, cegos, deficiência física, cuidadores, crianças e enlutados.')
-@section('og-title', 'MAP - Ministério Adventista das Possibilidades')
+@section('meta-description', 'Conheça o MAP | Ministério Adventista das Possibilidades da IASD Central. Inclusão, acolhimento e participação de todos na missão da igreja: saúde mental, surdos, cegos, deficiência física, cuidadores, crianças e enlutados.')
+@section('og-title', 'MAP | Ministério Adventista das Possibilidades')
 @section('og-description', 'Promovendo o respeito e a inclusão de todas as pessoas na comunidade da igreja.')
 @section('page-name', 'MAP')
 

@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Teste de Dons Espirituais')
+@section('title', 'IASD Central de Brasília | Teste de Dons Espirituais')
 
 @section('meta-description', 'Descubra seu dom espiritual com o teste de dons da IASD Central de Brasília. 125 afirmações, respostas rápidas e resultado na hora. Refletir sobre seu chamado ministerial.')
-@section('og-title', 'Teste de Dons Espirituais - IASD Central de Brasília')
+@section('og-title', 'Teste de Dons Espirituais | IASD Central de Brasília')
 @section('og-description', 'Descubra seu dom espiritual: 125 afirmações em espírito de oração, com resultado imediato.')
 @section('page-name', 'Teste de Dons Espirituais')
 

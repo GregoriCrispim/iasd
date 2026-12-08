@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\FaceSearchConsent;
 use App\Models\GalleryAlbum;
+use App\Models\GalleryFaceDescriptor;
 use App\Models\GalleryPhoto;
 use App\Models\User;
 use App\Services\GalleryImageProcessor;
@@ -11,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -32,7 +35,22 @@ class GalleryAlbumController extends Controller
             ->paginate(30)
             ->withQueryString();
 
-        return view('admin.galeria.index', ['albums' => $albums]);
+        /** @var User|null $user */
+        $user = $request->user();
+        $mergeAlbums = collect();
+
+        if ($user && $user->canMergeGalleryAlbums()) {
+            $mergeAlbums = GalleryAlbum::query()
+                ->withCount('photos')
+                ->orderByDesc('event_date')
+                ->orderByDesc('id')
+                ->get(['id', 'title', 'event_date', 'slug']);
+        }
+
+        return view('admin.galeria.index', [
+            'albums' => $albums,
+            'mergeAlbums' => $mergeAlbums,
+        ]);
     }
 
     public function create(Request $request): RedirectResponse
@@ -139,6 +157,85 @@ class GalleryAlbumController extends Controller
         Storage::disk(GalleryPhoto::DISK)->deleteDirectory('display/'.$albumId);
 
         return redirect()->route('admin.galeria.index')->with('success', 'Álbum removido.');
+    }
+
+    /**
+     * Mescla o álbum de origem no álbum mantido: move fotos/arquivos/faces
+     * e remove o álbum de origem.
+     */
+    public function merge(Request $request): RedirectResponse
+    {
+        $this->authorizeAlbumMerge($request);
+
+        $data = $request->validate([
+            'source_album_id' => [
+                'required',
+                'integer',
+                'different:target_album_id',
+                'exists:gallery_albums,id',
+            ],
+            'target_album_id' => [
+                'required',
+                'integer',
+                'exists:gallery_albums,id',
+            ],
+        ], [
+            'source_album_id.required' => 'Selecione o álbum de origem.',
+            'source_album_id.different' => 'Escolha dois álbuns diferentes.',
+            'source_album_id.exists' => 'O álbum de origem não foi encontrado.',
+            'target_album_id.required' => 'Selecione o álbum que será mantido.',
+            'target_album_id.exists' => 'O álbum que será mantido não foi encontrado.',
+        ]);
+
+        $source = GalleryAlbum::query()->with('photos')->findOrFail($data['source_album_id']);
+        $target = GalleryAlbum::query()->findOrFail($data['target_album_id']);
+        $movedCount = 0;
+        $sourceTitle = $source->title;
+
+        DB::transaction(function () use ($source, $target, &$movedCount) {
+            $maxOrder = (int) $target->photos()->max('sort_order');
+            $sourceCoverId = $source->cover_photo_id;
+
+            foreach ($source->photos as $photo) {
+                $this->movePhotoToAlbum($photo, $target, ++$maxOrder);
+                $movedCount++;
+            }
+
+            GalleryFaceDescriptor::query()
+                ->where('gallery_album_id', $source->id)
+                ->update(['gallery_album_id' => $target->id]);
+
+            FaceSearchConsent::query()
+                ->where('gallery_album_id', $source->id)
+                ->update(['gallery_album_id' => $target->id]);
+
+            $source->update(['cover_photo_id' => null]);
+
+            if (! $target->cover_photo_id) {
+                $coverId = $sourceCoverId
+                    ?? $target->photos()->orderBy('sort_order')->orderBy('id')->value('id');
+
+                if ($coverId) {
+                    $target->update(['cover_photo_id' => $coverId]);
+                }
+            }
+
+            $sourceId = $source->id;
+            $source->delete();
+
+            $disk = Storage::disk(GalleryPhoto::DISK);
+            $disk->deleteDirectory((string) $sourceId);
+            $disk->deleteDirectory('thumbs/'.$sourceId);
+            $disk->deleteDirectory('display/'.$sourceId);
+        });
+
+        $message = $movedCount === 1
+            ? "1 foto de “{$sourceTitle}” foi mesclada em “{$target->title}”."
+            : "{$movedCount} fotos de “{$sourceTitle}” foram mescladas em “{$target->title}”.";
+
+        return redirect()
+            ->route('admin.galeria.show', $target)
+            ->with('success', $message.' O álbum de origem foi removido.');
     }
 
     public function upload(Request $request, GalleryAlbum $album, GalleryImageProcessor $processor): RedirectResponse|JsonResponse
@@ -361,6 +458,80 @@ class GalleryAlbumController extends Controller
         Storage::disk(GalleryPhoto::DISK)->delete($photo->allFilePaths());
     }
 
+    /**
+     * Move arquivos e atualiza caminhos da foto para o álbum de destino.
+     */
+    protected function movePhotoToAlbum(GalleryPhoto $photo, GalleryAlbum $target, int $sortOrder): void
+    {
+        $disk = Storage::disk(GalleryPhoto::DISK);
+        $oldAlbumId = (string) $photo->gallery_album_id;
+        $newAlbumId = (string) $target->id;
+        $basename = $photo->basename();
+        $newPath = $newAlbumId.'/'.$basename;
+
+        if ($disk->exists($newPath)) {
+            $ext = pathinfo($basename, PATHINFO_EXTENSION);
+            $basename = Str::uuid()->toString().($ext !== '' ? '.'.$ext : '');
+            $newPath = $newAlbumId.'/'.$basename;
+        }
+
+        if ($disk->exists($photo->path)) {
+            $disk->move($photo->path, $newPath);
+        }
+
+        $meta = is_array($photo->meta_json) ? $photo->meta_json : [];
+        $variants = is_array($meta['variants'] ?? null) ? $meta['variants'] : [];
+        $movedVariantPaths = [];
+
+        foreach (['thumb' => 'thumbs', 'display' => 'display'] as $key => $dir) {
+            $oldVariant = $variants[$key] ?? null;
+            if (! is_string($oldVariant) || $oldVariant === '') {
+                continue;
+            }
+
+            $newVariant = $dir.'/'.$newAlbumId.'/'.basename($oldVariant);
+
+            if ($disk->exists($oldVariant)) {
+                if (! $disk->exists($newVariant)) {
+                    $disk->move($oldVariant, $newVariant);
+                } else {
+                    $disk->delete($oldVariant);
+                }
+                $movedVariantPaths[$oldVariant] = true;
+            }
+
+            $variants[$key] = $newVariant;
+        }
+
+        $stem = pathinfo($photo->basename(), PATHINFO_FILENAME);
+        foreach ([
+            'thumbs/'.$oldAlbumId.'/'.$stem.'.webp',
+            'thumbs/'.$oldAlbumId.'/'.$photo->basename(),
+        ] as $legacyThumb) {
+            if (isset($movedVariantPaths[$legacyThumb]) || ! $disk->exists($legacyThumb)) {
+                continue;
+            }
+
+            $dest = 'thumbs/'.$newAlbumId.'/'.basename($legacyThumb);
+            if (! $disk->exists($dest)) {
+                $disk->move($legacyThumb, $dest);
+            } else {
+                $disk->delete($legacyThumb);
+            }
+        }
+
+        if ($variants !== []) {
+            $meta['variants'] = $variants;
+        }
+
+        $photo->update([
+            'gallery_album_id' => $target->id,
+            'path' => $newPath,
+            'sort_order' => $sortOrder,
+            'meta_json' => $meta !== [] ? $meta : null,
+        ]);
+    }
+
     protected function authorizeAlbumCreate(Request $request): void
     {
         /** @var User|null $user */
@@ -387,6 +558,16 @@ class GalleryAlbumController extends Controller
         $user = $request->user();
 
         if (! $user || ! $user->canDeleteGalleryAlbum($album)) {
+            abort(403);
+        }
+    }
+
+    protected function authorizeAlbumMerge(Request $request): void
+    {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        if (! $user || ! $user->canMergeGalleryAlbums()) {
             abort(403);
         }
     }

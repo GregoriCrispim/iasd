@@ -1,8 +1,8 @@
 @extends('doutores.layouts.secured')
 
 @php $activeNav = 'doutores-plantoes'; @endphp
-@section('title', 'Equipes — '.$plantao->hospital)
-@section('heading', 'Equipes — '.$plantao->hospital.' ('.$plantao->data?->format('d/m/Y').')')
+@section('title', 'Equipes | '.$plantao->hospital)
+@section('heading', 'Equipes | '.$plantao->hospital.' ('.$plantao->data?->format('d/m/Y').')')
 
 @section('actions')
     <a href="{{ route('doutores.plantoes.show', $plantao) }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Plantão</a>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Boletim Digital - IASD Central de Brasília')
+@section('title', 'Boletim Digital | IASD Central de Brasília')
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/boletim-digital.css') }}">

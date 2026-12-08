@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Programações 2026')
+@section('title', 'IASD Central de Brasília | Programações 2026')
 
 @section('meta-description', 'Confira todas as programações e eventos da IASD Central de Brasília para 2026. Cultos, congressos, convenções e muito mais.')
-@section('og-title', 'Programações 2026 - IASD Central de Brasília')
+@section('og-title', 'Programações 2026 | IASD Central de Brasília')
 @section('og-description', 'Reuniões espirituais, convenções, congressos e muito mais. Marque sua presença e cresça conosco na fé!')
 @section('og-image', asset('img/cards/programacoes/programacoes_header.webp'))
 @section('page-name', 'Programações')

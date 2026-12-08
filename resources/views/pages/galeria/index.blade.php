@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'Galeria de Fotos - IASD Central de Brasília')
+@section('title', 'Galeria de Fotos | IASD Central de Brasília')
 @section('meta-description', 'Reviva os melhores momentos da IASD Central de Brasília em fotos: cultos, congressos e programações especiais.')
-@section('og-title', 'Galeria de Fotos - IASD Central de Brasília')
+@section('og-title', 'Galeria de Fotos | IASD Central de Brasília')
 @section('og-description', 'Reviva os melhores momentos da nossa igreja em fotos.')
 @section('page-name', 'Galeria de Fotos')
 
@@ -187,10 +187,19 @@
         visibility: hidden;
         transition: opacity 0.8s ease;
         display: block;
+        overflow: hidden;
     }
     .galeria-carrossel-slide.is-active { opacity: 1; visibility: visible; z-index: 1; }
 
-    .galeria-carrossel-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .galeria-carrossel-slide img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 50%;
+        transform-origin: 50% 50%;
+        display: block;
+        will-change: transform;
+    }
 
     .galeria-carrossel-caption {
         position: absolute;
@@ -269,7 +278,8 @@
                             @if($index === 0) src="{{ $item['imageUrl'] }}" fetchpriority="high" @else data-src="{{ $item['imageUrl'] }}" @endif
                             alt="{{ $item['eventoTitle'] }}"
                             loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
-                            decoding="async">
+                            decoding="async"
+                            style="{{ $item['cropStyle'] ?? 'object-position: 50% 50%; transform-origin: 50% 50%; transform: scale(1);' }}">
                         <span class="galeria-carrossel-caption">
                             <span>{{ $item['eventoTitle'] }}</span>
                             @if($item['eventoDate'])

@@ -17,7 +17,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Painel') — IASD Central</title>
+    <title>@yield('title', 'Painel') | IASD Central</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -41,25 +41,12 @@
 
             @if ($isCmsUser)
                 <div class="adm-nav-group">CMS</div>
-                <a href="{{ route('admin.revisions.index') }}" class="{{ $active === 'revisions' ? 'active' : '' }}">
-                    <i class="bi bi-pencil-square"></i> Revisões
+                <a href="{{ route('admin.cms.index') }}" class="{{ $active === 'cms' ? 'active' : '' }}">
+                    <i class="bi bi-layout-text-window-reverse"></i> Conteúdo
+                    @if (($isFullAdmin || $isManager) && !empty($pendingApprovalsCount))
+                        <span class="badge-count">{{ $pendingApprovalsCount }}</span>
+                    @endif
                 </a>
-                @if ($isFullAdmin || $isManager)
-                    <a href="{{ route('admin.approvals.index') }}" class="{{ $active === 'approvals' ? 'active' : '' }}">
-                        <i class="bi bi-inbox"></i> Aprovações
-                        @if (!empty($pendingApprovalsCount))
-                            <span class="badge-count">{{ $pendingApprovalsCount }}</span>
-                        @endif
-                    </a>
-                @endif
-                @if ($isFullAdmin)
-                    <a href="{{ route('admin.blocks.index') }}" class="{{ $active === 'blocks' ? 'active' : '' }}">
-                        <i class="bi bi-grid-1x2"></i> Blocos
-                    </a>
-                    <a href="{{ route('admin.pages.index') }}" class="{{ $active === 'pages' ? 'active' : '' }}">
-                        <i class="bi bi-file-earmark-text"></i> Páginas
-                    </a>
-                @endif
             @endif
 
             @if ($canGaleria)

@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Estudo Bíblico')
+@section('title', 'IASD Central de Brasília | Estudo Bíblico')
 
 @section('meta-description', 'Solicite seu estudo bíblico gratuito na IASD Central de Brasília. Estudos presenciais, online ou por telefone. Conecte-se com Deus por meio da Palavra.')
-@section('og-title', 'Estudo Bíblico - IASD Central de Brasília')
+@section('og-title', 'Estudo Bíblico | IASD Central de Brasília')
 @section('og-description', 'Procurando respostas, fortalecimento espiritual ou alívio para desafios emocionais? O estudo bíblico é o caminho!')
 @section('page-name', 'Estudo Bíblico')
 

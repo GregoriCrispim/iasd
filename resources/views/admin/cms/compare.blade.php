@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Comparação — CMS</title>
+    <title>Comparação | CMS</title>
     <style>
         body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: #0b1220; color: #e2e8f0; }
         header { padding: 12px 16px; border-bottom: 1px solid rgba(148,163,184,.2); background: rgba(15,23,42,.7); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 5; }

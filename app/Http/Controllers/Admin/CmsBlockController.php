@@ -50,7 +50,7 @@ class CmsBlockController extends Controller
             'label' => $data['label'],
         ]);
 
-        return redirect()->route('admin.blocks.index')->with('success', 'Bloco criado.');
+        return redirect()->route('admin.cms.index', ['tab' => 'blocks'])->with('success', 'Bloco criado.');
     }
 
     public function edit(CmsBlock $block): View
@@ -71,14 +71,14 @@ class CmsBlockController extends Controller
             'label' => $data['label'],
         ]);
 
-        return redirect()->route('admin.blocks.index')->with('success', 'Bloco atualizado.');
+        return redirect()->route('admin.cms.index', ['tab' => 'blocks'])->with('success', 'Bloco atualizado.');
     }
 
     public function destroy(CmsBlock $block): RedirectResponse
     {
         $block->delete();
 
-        return redirect()->route('admin.blocks.index')->with('success', 'Bloco removido.');
+        return redirect()->route('admin.cms.index', ['tab' => 'blocks'])->with('success', 'Bloco removido.');
     }
 
     /**

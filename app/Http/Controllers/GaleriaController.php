@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GalleryAlbum;
+use App\Models\GalleryCarouselSlide;
 use App\Models\GalleryPhoto;
 use App\Services\GalleryImageProcessor;
 use Illuminate\Http\JsonResponse;
@@ -192,10 +193,15 @@ class GaleriaController extends Controller
 
     /**
      * @param  Collection<int, GalleryAlbum>  $albums
-     * @return list<array{eventoId:string,eventoTitle:string,eventoDate:?string,imageUrl:string}>
+     * @return list<array{eventoId:string,eventoTitle:string,eventoDate:?string,imageUrl:string,objectPosition:string,cropStyle:string}>
      */
     private function buildCarrossel($albums): array
     {
+        $configured = $this->configuredCarrosselSlides();
+        if ($configured !== []) {
+            return $configured;
+        }
+
         $pool = [];
 
         foreach ($albums as $album) {
@@ -217,6 +223,8 @@ class GaleriaController extends Controller
                     // Versão de overlay (~1920px): o carrossel é grande e precisa
                     // de mais qualidade do que a miniatura da grade.
                     'imageUrl' => $photo->displayUrl(),
+                    'objectPosition' => '50% 50%',
+                    'cropStyle' => 'object-position: 50% 50%; transform-origin: 50% 50%; transform: scale(1);',
                 ];
             }
         }
@@ -224,6 +232,51 @@ class GaleriaController extends Controller
         shuffle($pool);
 
         return array_slice($pool, 0, self::CARROSSEL_FOTOS);
+    }
+
+    /**
+     * Slides definidos no painel admin. Ignora fotos órfãs ou de álbuns
+     * não publicados.
+     *
+     * @return list<array{eventoId:string,eventoTitle:string,eventoDate:?string,imageUrl:string,objectPosition:string,cropStyle:string}>
+     */
+    private function configuredCarrosselSlides(): array
+    {
+        $slides = GalleryCarouselSlide::query()
+            ->with(['photo.album'])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        if ($slides->isEmpty()) {
+            return [];
+        }
+
+        $items = [];
+
+        foreach ($slides as $slide) {
+            $photo = $slide->photo;
+            $album = $photo?->album;
+
+            if (! $photo || ! $album || ! $album->is_published) {
+                continue;
+            }
+
+            if (! is_file($photo->absolutePath()) && ! $photo->uploadFileExists() && ! $photo->legacyAbsolutePath()) {
+                continue;
+            }
+
+            $items[] = [
+                'eventoId' => $album->slug,
+                'eventoTitle' => $album->title,
+                'eventoDate' => $album->dateShort(),
+                'imageUrl' => $photo->displayUrl(),
+                'objectPosition' => $slide->objectPositionCss(),
+                'cropStyle' => $slide->cropStyleCss(),
+            ];
+        }
+
+        return $items;
     }
 
     /**

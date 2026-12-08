@@ -1,11 +1,11 @@
 @extends('admin.layout')
 
-@php $activeNav = 'pages'; @endphp
+@php $activeNav = 'cms'; @endphp
 @section('title', 'Editar página')
 @section('heading', 'Editar página')
 
 @section('actions')
-    <a href="{{ route('admin.pages.index') }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
+    <a href="{{ route('admin.cms.index', ['tab' => 'pages']) }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
 @endsection
 
 @section('content')
@@ -56,7 +56,7 @@
 
                 <div class="form-actions">
                     <button type="submit" class="btn"><i class="bi bi-check-lg"></i> Salvar</button>
-                    <a href="{{ route('admin.pages.index') }}" class="btn btn-secondary">Cancelar</a>
+                    <a href="{{ route('admin.cms.index', ['tab' => 'pages']) }}" class="btn btn-secondary">Cancelar</a>
                 </div>
             </form>
         </div>

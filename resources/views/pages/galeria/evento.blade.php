@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
-@section('title', $evento['title'].' - Galeria de Fotos - IASD Central de Brasília')
+@section('title', $evento['title'].' | Galeria de Fotos | IASD Central de Brasília')
 @section('meta-description', 'Fotos da programação '.$evento['title'].' da IASD Central de Brasília.')
-@section('og-title', $evento['title'].' - Galeria de Fotos')
+@section('og-title', $evento['title'].' | Galeria de Fotos')
 @section('og-description', 'Reviva os melhores momentos da nossa igreja em fotos.')
 @if($evento['coverUrl'])
 @section('og-image', $evento['coverUrl'])

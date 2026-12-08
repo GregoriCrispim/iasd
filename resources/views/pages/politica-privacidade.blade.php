@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Política de Privacidade — IASD Central de Brasília')
+@section('title', 'Política de Privacidade | IASD Central de Brasília')
 @section('meta-description', 'Política de privacidade e tratamento de dados pessoais e biométricos da IASD Central de Brasília.')
 @section('page-name', 'Política de Privacidade')
 

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Cursos da ASA - IASD Central de Brasília')
+@section('title', 'Cursos da ASA | IASD Central de Brasília')
 @section('meta-description', 'Inscreva-se nos cursos presenciais da ASA em Brasília. Aprenda, desenvolva seus talentos e participe!')
 @section('og-title', 'Cursos da ASA')
 @section('page-name', 'Cursos da ASA')

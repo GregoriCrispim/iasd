@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - História Completa Desbravadores Cruzeiro do Sul')
+@section('title', 'IASD Central de Brasília | História Completa Desbravadores Cruzeiro do Sul')
 
 @section('meta-description', 'Conheça a história completa do Clube de Desbravadores Cruzeiro do Sul desde 1972. Mais de 50 anos de transformação de vidas, camporis, líderes e legado.')
-@section('og-title', 'História Completa - Desbravadores Cruzeiro do Sul')
+@section('og-title', 'História Completa | Desbravadores Cruzeiro do Sul')
 @section('og-description', 'Mais de 50 anos formando jovens líderes com fé, serviço e espírito de aventura. Conheça nossa história completa desde 1972.')
 @section('page-name', 'História Desbravadores')
 

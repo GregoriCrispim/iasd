@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'IASD Central de Brasília - Resultado do Teste de Dons')
+@section('title', 'IASD Central de Brasília | Resultado do Teste de Dons')
 
-@section('meta-description', 'Resultado do teste de dons espirituais — veja a tendência dos seus principais dons.')
-@section('og-title', 'Resultado do Teste de Dons - IASD Central de Brasília')
+@section('meta-description', 'Resultado do teste de dons espirituais | veja a tendência dos seus principais dons.')
+@section('og-title', 'Resultado do Teste de Dons | IASD Central de Brasília')
 @section('og-description', 'Confira o ranking dos seus dons espirituais.')
 @section('page-name', 'Resultado do Teste de Dons')
 <meta name="robots" content="noindex">

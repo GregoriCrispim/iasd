@@ -384,6 +384,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Combinar/mesclar álbuns: admin, super-admin, gestor e líder de fotografia.
+     */
+    public function canMergeGalleryAlbums(): bool
+    {
+        return $this->canManageGalleryAlbums();
+    }
+
+    /**
+     * Definir fotos e enquadramento do carrossel público da galeria.
+     */
+    public function canManageGalleryCarousel(): bool
+    {
+        return $this->canManageGalleryAlbums();
+    }
+
+    /**
      * Colaborador de fotografia só usa a Galeria — sem dashboard/Início.
      */
     public function shouldSeeAdminDashboard(): bool

@@ -1,14 +1,14 @@
 @extends('admin.layout')
 
 @php
-    $activeNav = 'revisions';
+    $activeNav = 'cms';
     $editing = $revision->exists;
 @endphp
 @section('title', $editing ? 'Editar revisão' : 'Nova revisão')
 @section('heading', $editing ? 'Editar revisão' : 'Nova revisão')
 
 @section('actions')
-    <a href="{{ route('admin.revisions.index') }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
+    <a href="{{ route('admin.cms.index', ['tab' => 'revisions']) }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
 @endsection
 
 @section('content')
@@ -21,7 +21,7 @@
                 @if ($editing)
                     <div class="field">
                         <label>Bloco</label>
-                        <input type="text" class="input" value="{{ ($revision->block?->page?->label ? $revision->block->page->label . ' — ' : '') . $revision->block?->label . ' (' . $revision->block?->block_key . ')' }}" disabled>
+                        <input type="text" class="input" value="{{ ($revision->block?->page?->label ? $revision->block->page->label . ' | ' : '') . $revision->block?->label . ' (' . $revision->block?->block_key . ')' }}" disabled>
                     </div>
                 @else
                     <div class="field">
@@ -50,7 +50,7 @@
 
                 <div class="form-actions">
                     <button type="submit" class="btn"><i class="bi bi-check-lg"></i> Salvar rascunho</button>
-                    <a href="{{ route('admin.revisions.index') }}" class="btn btn-secondary">Cancelar</a>
+                    <a href="{{ route('admin.cms.index', ['tab' => 'revisions']) }}" class="btn btn-secondary">Cancelar</a>
                 </div>
             </form>
         </div>
