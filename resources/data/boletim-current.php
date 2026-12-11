@@ -112,6 +112,13 @@
         ],
         [
             'type' => 'image',
+            'src' => $boletimBase . '/Culto de Consagração.jpg',
+            'alt' => 'Culto de Consagração do Clube de Desbravadores Cruzeiro do Sul',
+            'title' => 'Culto de Consagração',
+            'text' => 'Neste domingo, 13/12, às 19h00, durante o culto da IASD Central de Brasília, teremos um momento especial de consagração do Clube de Desbravadores Cruzeiro do Sul, em preparação para o VI Campori da Divisão Sul-Americana. Depois de tantos preparativos, antes de seguirmos viagem, queremos colocar nossa jornada nas mãos de Deus, consagrando a Ele nossos Desbravadores, nossa liderança e cada detalhe dessa grande experiência. Convidamos os pais, familiares e toda a Igreja a participarem conosco desse momento especial de consagração. “Consagre ao Senhor tudo o que você faz, e os seus planos serão bem-sucedidos.” Provérbios 16:3 Contamos com a presença e as orações de todos!',
+        ],
+        [
+            'type' => 'image',
             'src' => $boletimBase . '/Quartas de Poder 2026.jpg',
             'alt' => 'Quartas de Poder',
             'title' => 'Quartas de Poder',
@@ -200,38 +207,6 @@
             'alt' => 'Canal Adventistas Central Brasília no WhatsApp',
             'title' => 'Canal',
             'text' => 'Perdeu algum detalhe dos nossos anúncios? Não se preocupe. O Central Informa está disponível no nosso canal oficial no WhatsApp para manter você atualizado. Siga o canal: Adventistas Central Brasília! Acesse o link https://whatsapp.com/channel/0029VaY6Z5UJJhzdkYF51D1T e faça parte desta comunidade.',
-        ],
-
-        // Sem descrição no script
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/PG FEm.jpeg',
-            'alt' => 'Pequeno Grupo Feminino',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Costura.jpg',
-            'alt' => 'Oficina de Costura Criativa — Annelise Tisi',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Classe pós-batismo.jpg',
-            'alt' => 'Classe Pós-Batismo',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/CEMAB.jpeg',
-            'alt' => 'Recital CEMAB',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Bordado.jpg',
-            'alt' => 'Curso de Bordado',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Oficina do Bem.jpg',
-            'alt' => 'Oficina do Bem',
         ],
     ];
 

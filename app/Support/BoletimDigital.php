@@ -35,6 +35,12 @@ class BoletimDigital
             $items = [];
         }
 
+        $items = array_values(array_filter($items, static function ($item): bool {
+            $text = is_array($item) ? ($item['text'] ?? null) : null;
+
+            return is_string($text) && trim(strip_tags($text)) !== '';
+        }));
+
         return $items;
     }
 
