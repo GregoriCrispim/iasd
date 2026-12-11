@@ -85,7 +85,8 @@
 </div>
 
 @php
-    $boletimPreviewCards = $boletimPreviewCards ?? [];
+    $boletimPreviewCards = \App\Support\BoletimDigital::previewCards(12);
+    $boletimCoverImages = \App\Support\BoletimDigital::coverImages(12, 20);
     $boletimPreviewCount = count($boletimPreviewCards);
     $boletimPreviewCols = max(1, min(4, $boletimPreviewCount ?: 1));
     $boletimHasIntro = $boletimPreviewCount > 0;

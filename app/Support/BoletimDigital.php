@@ -5,19 +5,30 @@ namespace App\Support;
 class BoletimDigital
 {
     /**
-     * Raw boletim items (same source used by the boletim page and home cover grid).
+     * Raw boletim items shared by the boletim page and the home section.
      *
      * @return list<array{type: string, src: string, alt: string, title?: string|null, text?: string|null}>
      */
     public static function items(): array
     {
         static $items = null;
+        static $loadedAt = null;
 
-        if ($items !== null) {
+        $viewItems = self::itemsFromView();
+        $path = resource_path('data/boletim-current.php');
+        $mtime = $viewItems['mtime'] ?? (is_file($path) ? filemtime($path) : null);
+
+        if ($items !== null && $loadedAt === $mtime) {
             return $items;
         }
 
-        $path = resource_path('data/boletim-current.php');
+        $loadedAt = $mtime;
+
+        if (is_array($viewItems['items'] ?? null)) {
+            $items = $viewItems['items'];
+            return $items;
+        }
+
         $items = is_file($path) ? require $path : [];
 
         if (!is_array($items)) {
@@ -25,6 +36,54 @@ class BoletimDigital
         }
 
         return $items;
+    }
+
+    /**
+     * When the boletim view itself defines the cards, use that same list on the home.
+     *
+     * @return array{items: list<array<string, mixed>>, mtime: int}|null
+     */
+    private static function itemsFromView(): ?array
+    {
+        $path = resource_path('views/pages/boletim-digital.blade.php');
+
+        if (!is_file($path)) {
+            return null;
+        }
+
+        $source = file_get_contents($path);
+
+        if (!is_string($source) || !preg_match('/@php(.*?)@endphp/s', $source, $match)) {
+            return null;
+        }
+
+        $php = $match[1];
+
+        if (!preg_match('/\$boletins\s*=\s*\[/', $php)) {
+            return null;
+        }
+
+        $boletins = null;
+        $boletimBase = null;
+        $oracao365Base = null;
+        $oracaoMinBase = null;
+        $texto365Dias = null;
+        $linkify = null;
+
+        try {
+            eval($php);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (!is_array($boletins)) {
+            return null;
+        }
+
+        return [
+            'items' => array_values($boletins),
+            'mtime' => (int) filemtime($path),
+        ];
     }
 
     /**
