@@ -440,9 +440,14 @@ Route::get('/galeria/{evento}', [GaleriaController::class, 'show'])->name('galer
 
 // Teste de dons espirituais
 Route::get('/teste-de-dons', [SpiritualGiftsController::class, 'show'])->name('teste-de-dons');
+Route::get('/teste-de-dons/resultado', [SpiritualGiftsController::class, 'showLastResult'])
+    ->name('teste-de-dons.resultado.show');
 Route::post('/teste-de-dons/resultado', [SpiritualGiftsController::class, 'result'])
     ->middleware('throttle:10,1')
     ->name('teste-de-dons.resultado');
+Route::match(['get', 'post'], '/teste-de-dons/resultado/pdf', [SpiritualGiftsController::class, 'pdf'])
+    ->middleware('throttle:15,1')
+    ->name('teste-de-dons.pdf');
 
 // Time de desenvolvimento
 Route::view('/time-de-desenvolvimento', 'pages.time-desenvolvimento')->name('time-desenvolvimento');
