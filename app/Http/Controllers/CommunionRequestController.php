@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\SantaCeiaMail;
 use App\Services\GoogleSheetsService;
 use App\Support\SiteAnalytics;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
 class CommunionRequestController extends Controller
@@ -42,9 +44,11 @@ class CommunionRequestController extends Controller
             'disponibilidade.required' => 'Informe o melhor dia e horário para receber a Ceia.',
         ]);
 
+        $now = now('America/Sao_Paulo');
+
         try {
             app(GoogleSheetsService::class)->appendCommunionRequest(self::HEADERS, [
-                now('America/Sao_Paulo')->format('d/m/Y H:i:s'),
+                $now->format('d/m/Y H:i:s'),
                 $validated['nome'],
                 $validated['telefone'],
                 $validated['endereco'],
@@ -57,6 +61,40 @@ class CommunionRequestController extends Controller
             return redirect()->route('santa-ceia.formulario')
                 ->withErrors(['envio' => 'Não foi possível registrar sua solicitação agora. Seus dados foram mantidos abaixo. Tente novamente em alguns minutos.'])
                 ->withInput();
+        }
+
+        $notifyRecipients = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) config('services.santa_ceia.notify_email', ''))
+        )));
+
+        if (!empty($notifyRecipients)) {
+            $spreadsheetId = trim((string) config('services.google_sheets.communion_spreadsheet_id', ''));
+            $sharedSpreadsheetIds = array_filter([
+                trim((string) config('services.google_sheets.spreadsheet_id', '')),
+                trim((string) config('services.google_sheets.asa_spreadsheet_id', '')),
+            ]);
+            $sheetId = (int) config('services.google_sheets.communion_sheet_id', 0);
+            $spreadsheetUrl = ($spreadsheetId !== '' && !in_array($spreadsheetId, $sharedSpreadsheetIds, true))
+                ? "https://docs.google.com/spreadsheets/d/{$spreadsheetId}/edit#gid={$sheetId}"
+                : null;
+
+            try {
+                Mail::to($notifyRecipients)->send(new SantaCeiaMail(
+                    nome: $validated['nome'],
+                    telefone: $validated['telefone'],
+                    endereco: $validated['endereco'],
+                    adventista: $validated['adventista'],
+                    disponibilidade: $validated['disponibilidade'],
+                    enviadoEm: $now->format('d/m/Y \à\s H:i'),
+                    spreadsheetUrl: $spreadsheetUrl,
+                ));
+            } catch (\Throwable $e) {
+                Log::error('Falha ao enviar e-mail de notificação (santa-ceia)', [
+                    'message' => $e->getMessage(),
+                    'recipients' => $notifyRecipients,
+                ]);
+            }
         }
 
         app(SiteAnalytics::class)->recordFormSubmission($request, 'santa-ceia');

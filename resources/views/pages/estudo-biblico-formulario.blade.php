@@ -209,6 +209,14 @@
         transform: translateY(0);
     }
 
+    .btn-submit:disabled {
+        background: #9ca3af;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+        opacity: 0.8;
+    }
+
     .voltar-link {
         display: inline-block;
         margin-top: 20px;
@@ -294,6 +302,12 @@
             </div>
         @endif
 
+        @if(!empty($estudoLimiteAtingido) && !$errors->has('limite'))
+            <div class="alert alert-warning" style="background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+                Você já atingiu o limite de {{ $estudoDailyLimit ?? 2 }} solicitações de estudo bíblico por dia neste dispositivo. Tente novamente amanhã.
+            </div>
+        @endif
+
         <form action="{{ route('estudo-biblico.enviar') }}" method="POST" class="estudo-form">
             @csrf
 
@@ -346,7 +360,9 @@
                 <textarea name="mensagem" id="mensagem" placeholder="Compartilhe suas dúvidas, interesse ou mensagem..." required>{{ old('mensagem') }}</textarea>
             </div>
 
-            <button type="submit" class="btn-submit">Enviar Mensagem</button>
+            <button type="submit" class="btn-submit" {{ !empty($estudoLimiteAtingido) ? 'disabled' : '' }}>
+                {{ !empty($estudoLimiteAtingido) ? 'Limite diário atingido' : 'Enviar Mensagem' }}
+            </button>
         </form>
 
         <div style="text-align: center;">

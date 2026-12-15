@@ -179,6 +179,14 @@
         transform: translateY(0);
     }
 
+    .btn-submit:disabled {
+        background: #9ca3af;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+        opacity: 0.8;
+    }
+
     @media (max-width: 768px) {
         .oracao-container {
             padding: 20px 15px;
@@ -252,6 +260,28 @@
     <div class="form-section">
         <h2 class="acb-title-serif" style="margin-top: -50px;">Preencha o formulário</h2>
 
+        @if ($errors->any())
+            <div class="alert alert-danger" style="background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+                <ul style="margin: 0; padding-left: 20px;">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @if(session('success'))
+            <div class="alert alert-success" style="background: #d4edda; border: 1px solid #c3e6cb; color: #155724; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if(!empty($oracaoLimiteAtingido) && !$errors->has('limite'))
+            <div class="alert alert-warning" style="background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+                Você já atingiu o limite de {{ $oracaoDailyLimit ?? 2 }} pedidos de oração por dia neste dispositivo. Tente novamente amanhã.
+            </div>
+        @endif
+
         <form action="{{ route('oracao-visita.enviar') }}" method="POST" class="oracao-form">
             @csrf
 
@@ -259,7 +289,7 @@
                 <label for="nome">Nome</label>
                 <div class="input-wrapper">
                     <i class='bx bx-user'></i>
-                    <input type="text" name="nome" id="nome" placeholder="Digite seu nome completo" required>
+                    <input type="text" name="nome" id="nome" placeholder="Digite seu nome completo" required value="{{ old('nome') }}">
                 </div>
             </div>
 
@@ -267,7 +297,7 @@
                 <label for="telefone">Telefone</label>
                 <div class="input-wrapper">
                     <i class='bx bx-phone'></i>
-                    <input type="tel" name="telefone" id="telefone" placeholder="(00) 00000-0000" required>
+                    <input type="tel" name="telefone" id="telefone" placeholder="(00) 00000-0000" required value="{{ old('telefone') }}">
                 </div>
             </div>
 
@@ -275,21 +305,23 @@
                 <label for="email">Email</label>
                 <div class="input-wrapper">
                     <i class='bx bx-envelope'></i>
-                    <input type="email" name="email" id="email" placeholder="seu@email.com" required>
+                    <input type="email" name="email" id="email" placeholder="seu@email.com" required value="{{ old('email') }}">
                 </div>
             </div>
 
             <div class="checkbox-group">
-                <input type="checkbox" name="contato_pastor" value="1" id="contato_pastor">
+                <input type="checkbox" name="contato_pastor" value="1" id="contato_pastor" {{ old('contato_pastor') ? 'checked' : '' }}>
                 <label for="contato_pastor">Deseja ser contatado por um dos nossos pastores</label>
             </div>
 
             <div class="form-group">
                 <label for="pedido">Pedido de oração</label>
-                <textarea name="pedido" id="pedido" placeholder="Compartilhe seu pedido de oração... Oraremos por você." required></textarea>
+                <textarea name="pedido" id="pedido" placeholder="Compartilhe seu pedido de oração... Oraremos por você." required>{{ old('pedido') }}</textarea>
             </div>
 
-            <button type="submit" class="btn-submit">Enviar Mensagem</button>
+            <button type="submit" class="btn-submit" {{ !empty($oracaoLimiteAtingido) ? 'disabled' : '' }}>
+                {{ !empty($oracaoLimiteAtingido) ? 'Limite diário atingido' : 'Enviar Mensagem' }}
+            </button>
         </form>
     </div>
 

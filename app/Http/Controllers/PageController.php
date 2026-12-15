@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Mail\EstudoBiblicoMail;
 use App\Services\GoogleSheetsService;
 use App\Support\SiteAnalytics;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class PageController extends Controller
 {
@@ -55,17 +59,35 @@ class PageController extends Controller
     /**
      * Exibe a página de formulário de estudo bíblico
      */
-    public function estudoBiblicoFormulario()
+    public function estudoBiblicoFormulario(Request $request)
     {
-        return view('pages.estudo-biblico-formulario');
+        $deviceId = $this->resolveFormDeviceId($request, 'estudo_biblico');
+        $bypass = $this->shouldBypassFormLimit('estudo_biblico');
+        $limiteAtingido = !$bypass && $this->hasReachedFormDailyLimit($request, 'estudo_biblico', $deviceId);
+
+        return response()
+            ->view('pages.estudo-biblico-formulario', [
+                'estudoLimiteAtingido' => $limiteAtingido,
+                'estudoDailyLimit' => $this->formDailyLimit('estudo_biblico'),
+            ])
+            ->withCookie($this->makeFormDeviceCookie($request, 'estudo_biblico', $deviceId));
     }
 
     /**
      * Exibe a página de oração e visita
      */
-    public function oracaoVisita()
+    public function oracaoVisita(Request $request)
     {
-        return view('pages.oracao-visita');
+        $deviceId = $this->resolveFormDeviceId($request, 'oracao_visita');
+        $bypass = $this->shouldBypassFormLimit('oracao_visita');
+        $limiteAtingido = !$bypass && $this->hasReachedFormDailyLimit($request, 'oracao_visita', $deviceId);
+
+        return response()
+            ->view('pages.oracao-visita', [
+                'oracaoLimiteAtingido' => $limiteAtingido,
+                'oracaoDailyLimit' => $this->formDailyLimit('oracao_visita'),
+            ])
+            ->withCookie($this->makeFormDeviceCookie($request, 'oracao_visita', $deviceId));
     }
 
     /**
@@ -252,6 +274,21 @@ class PageController extends Controller
      */
     public function enviarEstudoBiblico(Request $request)
     {
+        $deviceId = $this->resolveFormDeviceId($request, 'estudo_biblico');
+        $deviceCookie = $this->makeFormDeviceCookie($request, 'estudo_biblico', $deviceId);
+        $bypass = $this->shouldBypassFormLimit('estudo_biblico');
+        $dailyLimit = $this->formDailyLimit('estudo_biblico');
+
+        if (!$bypass && $this->hasReachedFormDailyLimit($request, 'estudo_biblico', $deviceId)) {
+            return redirect()
+                ->route('estudo-biblico.formulario')
+                ->withErrors([
+                    'limite' => "Você já atingiu o limite de {$dailyLimit} solicitações de estudo bíblico por dia neste dispositivo. Tente novamente amanhã.",
+                ])
+                ->withInput()
+                ->withCookie($deviceCookie);
+        }
+
         $validated = $request->validate([
             'nome' => 'required|string|max:255',
             'email' => 'required|email|max:255',
@@ -263,18 +300,22 @@ class PageController extends Controller
             'formato.in' => 'Formato de estudo bíblico inválido.',
         ]);
 
+        if (!$bypass) {
+            $this->incrementFormDailyCount($request, 'estudo_biblico', $deviceId);
+        }
+
         $formatos = [
             'presencial' => 'Presencial (na residência ou na igreja)',
             'online' => 'Online (por videoconferência)',
             'remoto' => 'Remoto (por telefone ou mensagem)',
         ];
 
+        $now = now();
         $googleSheetsError = false;
 
         if (config('services.google_sheets.credentials_path') && config('services.google_sheets.spreadsheet_id')) {
             try {
                 $sheets = app(GoogleSheetsService::class);
-                $now = now();
                 $sheets->appendRowToSheet('Estudo Bíblico', [
                     $now->format('d/m/Y'),
                     $now->format('H:i'),
@@ -293,6 +334,29 @@ class PageController extends Controller
             }
         }
 
+        $notifyRecipients = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) config('services.estudo_biblico.notify_email', ''))
+        )));
+
+        if (!empty($notifyRecipients)) {
+            try {
+                Mail::to($notifyRecipients)->send(new EstudoBiblicoMail(
+                    nome: $validated['nome'],
+                    email: $validated['email'],
+                    telefone: $validated['telefone'],
+                    formato: $formatos[$validated['formato']],
+                    mensagem: $validated['mensagem'],
+                    enviadoEm: $now->format('d/m/Y \à\s H:i'),
+                ));
+            } catch (\Throwable $e) {
+                Log::error('Falha ao enviar e-mail de notificação (estudo-biblico)', [
+                    'message' => $e->getMessage(),
+                    'recipients' => $notifyRecipients,
+                ]);
+            }
+        }
+
         $message = $googleSheetsError
             ? 'Solicitação recebida! Houve um problema ao registrar na planilha, mas entramos em contato em breve.'
             : 'Solicitação de estudo bíblico enviada com sucesso! Entraremos em contato em breve.';
@@ -302,7 +366,84 @@ class PageController extends Controller
             'sheets_error' => $googleSheetsError,
         ]);
 
-        return redirect()->route('estudo-biblico.formulario')->with('success', $message);
+        return redirect()
+            ->route('estudo-biblico.formulario')
+            ->with('success', $message)
+            ->withCookie($deviceCookie);
+    }
+
+    private function formDailyLimit(string $formKey): int
+    {
+        return max(1, (int) config("services.{$formKey}.daily_limit", 2));
+    }
+
+    private function shouldBypassFormLimit(string $formKey): bool
+    {
+        if (config("services.{$formKey}.bypass_rate_limit", false)) {
+            return true;
+        }
+
+        return auth('admin')->check();
+    }
+
+    private function resolveFormDeviceId(Request $request, string $formKey): string
+    {
+        $cookieValue = (string) $request->cookie("{$formKey}_device_id", '');
+
+        if (Str::isUuid($cookieValue)) {
+            return $cookieValue;
+        }
+
+        return Str::uuid()->toString();
+    }
+
+    private function formLimitKeys(Request $request, string $formKey, string $deviceId): array
+    {
+        $today = now()->format('Y-m-d');
+        $ip = (string) ($request->ip() ?: 'unknown');
+
+        return [
+            "{$formKey}:limit:device:{$today}:" . sha1($deviceId),
+            "{$formKey}:limit:ip:{$today}:" . sha1($ip),
+        ];
+    }
+
+    private function hasReachedFormDailyLimit(Request $request, string $formKey, string $deviceId): bool
+    {
+        $limit = $this->formDailyLimit($formKey);
+
+        foreach ($this->formLimitKeys($request, $formKey, $deviceId) as $key) {
+            if ((int) Cache::get($key, 0) >= $limit) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function incrementFormDailyCount(Request $request, string $formKey, string $deviceId): void
+    {
+        $expiresAt = now()->endOfDay();
+
+        foreach ($this->formLimitKeys($request, $formKey, $deviceId) as $key) {
+            $current = (int) Cache::get($key, 0);
+            Cache::put($key, $current + 1, $expiresAt);
+        }
+    }
+
+    private function makeFormDeviceCookie(Request $request, string $formKey, string $deviceId)
+    {
+        return cookie(
+            "{$formKey}_device_id",
+            $deviceId,
+            60 * 24 * 365,
+            '/',
+            null,
+            $request->isSecure(),
+            true,
+            false,
+            'Lax'
+        );
     }
 
     /**
@@ -310,6 +451,21 @@ class PageController extends Controller
      */
     public function enviarOracaoVisita(Request $request)
     {
+        $deviceId = $this->resolveFormDeviceId($request, 'oracao_visita');
+        $deviceCookie = $this->makeFormDeviceCookie($request, 'oracao_visita', $deviceId);
+        $bypass = $this->shouldBypassFormLimit('oracao_visita');
+        $dailyLimit = $this->formDailyLimit('oracao_visita');
+
+        if (!$bypass && $this->hasReachedFormDailyLimit($request, 'oracao_visita', $deviceId)) {
+            return redirect()
+                ->route('oracao-visita')
+                ->withErrors([
+                    'limite' => "Você já atingiu o limite de {$dailyLimit} pedidos de oração por dia neste dispositivo. Tente novamente amanhã.",
+                ])
+                ->withInput()
+                ->withCookie($deviceCookie);
+        }
+
         $validated = $request->validate([
             'nome' => 'required|string|max:255',
             'telefone' => 'required|string|max:20',
@@ -317,6 +473,10 @@ class PageController extends Controller
             'contato_pastor' => 'nullable|boolean',
             'pedido' => 'required|string|max:1000',
         ]);
+
+        if (!$bypass) {
+            $this->incrementFormDailyCount($request, 'oracao_visita', $deviceId);
+        }
 
         $googleSheetsError = false;
 
@@ -350,7 +510,10 @@ class PageController extends Controller
             'sheets_error' => $googleSheetsError,
         ]);
 
-        return back()->with('success', $message);
+        return redirect()
+            ->route('oracao-visita')
+            ->with('success', $message)
+            ->withCookie($deviceCookie);
     }
 
     /**

@@ -29,6 +29,7 @@ class SiteAnalytics
         'galeria.busca-facial',
         'campanha.sementes',
         'campanha.redirect',
+        'teste-de-dons.pdf',
         'admin.login',
         'admin.login.post',
         'admin.logout',
