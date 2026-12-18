@@ -1,7 +1,7 @@
 <?php
 
     // Fonte única dos cards do boletim digital e da seção de boletim da home.
-    $boletimBase = 'img/boletim/boletim_12_12_2026';
+    $boletimBase = 'img/boletim/boletim_19_12_2026/Imagens atualização SITE (Boletim)';
 
     $boletins = [
         // Com descrição (script DOCX) — ordem do script
@@ -21,24 +21,10 @@
         ],
         [
             'type' => 'image',
-            'src' => $boletimBase . '/Ceia.jpg',
-            'alt' => 'Ceia do Senhor — 12/12',
-            'title' => 'Ceia',
-            'text' => 'No sábado, dia 12/12, a partir das 8h30, celebraremos a última Ceia do Senhor do ano de 2026. Nossa programação começará com a cerimônia do lava-pés. Venha participar desse momento especial conosco!',
-        ],
-        [
-            'type' => 'image',
             'src' => $boletimBase . '/Culto da virada (Apresentação).jpg',
             'alt' => 'Culto Pôr do Sol Virada — 31/12',
             'title' => 'Pôr do Sol',
             'text' => 'Na quinta-feira, 31/12, ao pôr do sol, a partir das 18h30, celebraremos o nosso tradicional Culto de Ação de Graças. Venha agradecer conosco pelo ano que se encerra!',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Oficina de Costura Criativa.jpg',
-            'alt' => 'Oficinas de Costura Criativa, Modelagem e Bordado',
-            'title' => 'Oficina de Costura Criativa',
-            'text' => 'Você tem vontade de aprender, desenvolver um talento ou, simplesmente, reservar um tempinho para criar e conviver? A Igreja Adventista Central de Brasília está oferecendo novos cursos de artesanato, com opções para diferentes interesses e habilidades! Costura Criativa — terças e quintas-feiras, das 9h às 12h, professora Anellise, R$ 120,00 mensais. Modelagem — domingos, das 9h às 12h, professora Sheila, R$ 50,00 mensais. Bordado e crochê à mão livre — domingos, das 9h às 12h, professora Maricélia, R$ 50,00 mensais. Pagamento: pix.centralbsb.aplac@adventistas.org Atenção! Após o pagamento, por favor envie o comprovante no WhatsApp da Professora Sheila. Mais do que aprender uma técnica, queremos proporcionar um espaço de criatividade, aprendizado, convivência e troca de experiências. Inscrições e informações: Sheila – Coordenadora dos cursos – (61) 98361-9519. Venha aprender, criar e descobrir novos talentos!',
         ],
         [
             'type' => 'image',
@@ -53,6 +39,13 @@
             'alt' => 'Voluntariado',
             'title' => 'Voluntariado',
             'text' => 'Seja voluntário em um de nossos ministérios! Acesse o link e escolha o departamento da igreja que mais combina com você. https://forms.gle/yBKYhMg3V7Rcd8uY6',
+        ],
+        [
+            'type' => 'image',
+            'src' => $boletimBase . '/Férias oração.jpg',
+            'alt' => 'Reunião de Oração — férias até março de 2027',
+            'title' => 'Reunião de Oração',
+            'text' => 'Estamos de férias e retornaremos em março de 2027. Até lá!',
         ],
         [
             'type' => 'image',
@@ -112,13 +105,6 @@
         ],
         [
             'type' => 'image',
-            'src' => $boletimBase . '/Culto de Consagração.jpg',
-            'alt' => 'Culto de Consagração do Clube de Desbravadores Cruzeiro do Sul',
-            'title' => 'Culto de Consagração',
-            'text' => 'Neste domingo, 13/12, às 19h00, durante o culto da IASD Central de Brasília, teremos um momento especial de consagração do Clube de Desbravadores Cruzeiro do Sul, em preparação para o VI Campori da Divisão Sul-Americana. Depois de tantos preparativos, antes de seguirmos viagem, queremos colocar nossa jornada nas mãos de Deus, consagrando a Ele nossos Desbravadores, nossa liderança e cada detalhe dessa grande experiência. Convidamos os pais, familiares e toda a Igreja a participarem conosco desse momento especial de consagração. “Consagre ao Senhor tudo o que você faz, e os seus planos serão bem-sucedidos.” Provérbios 16:3 Contamos com a presença e as orações de todos!',
-        ],
-        [
-            'type' => 'image',
             'src' => $boletimBase . '/Quartas de Poder 2026.jpg',
             'alt' => 'Quartas de Poder',
             'title' => 'Quartas de Poder',
@@ -175,24 +161,10 @@
         ],
         [
             'type' => 'image',
-            'src' => $boletimBase . '/Empresários divulg.jpeg',
-            'alt' => 'Congresso da Federação de Empreendedores Adventistas do DF',
-            'title' => 'Empresários',
-            'text' => 'No domingo, dia 13 de dezembro, será realizado o Congresso da Federação de Empreendedores Adventistas do DF, um dia inteiro repleto de palestras com temas relevantes e diversos, pensados especialmente para empreendedores adventistas. Além de muito conteúdo, contaremos com dinâmicas focadas em criar e fortalecer seu networking, divulgando seus negócios e áreas de atuação. E para fechar o dia com chave de ouro, teremos uma deliciosa pizzada! Não perca essa oportunidade! Faça já a sua inscrição escaneando o QR Code.',
-        ],
-        [
-            'type' => 'image',
             'src' => $boletimBase . '/Coral Juvenil.jpg',
             'alt' => 'Clipe Coral Juvenil',
             'title' => 'Clipe Coral Juvenil',
             'text' => 'No dia 4 de dezembro, o Coral Juvenil de Brasília lançou seu primeiro videoclipe. Já está disponível em todas as plataformas digitais! Assista!',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Cantata de Natal Igreja.jpeg',
-            'alt' => 'Cantata de Natal — O Nome que Mudou a História',
-            'title' => 'Cantata de Natal',
-            'text' => 'Uma história de amor que transformou o mundo e mudou para sempre a história da humanidade! No dia 12 de dezembro, às 18h30, convidamos você e sua família para uma noite muito especial! Com a participação de diversos músicos da nossa igreja, apresentaremos a Cantata de Natal “O Nome que Mudou a História”, uma linda celebração que nos fará recordar o verdadeiro significado do Natal. Venha viver conosco essa história de amor, esperança e salvação. Esperamos por você!',
         ],
         [
             'type' => 'image',
