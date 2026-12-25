@@ -1,7 +1,7 @@
 <?php
 
     // Fonte única dos cards do boletim digital e da seção de boletim da home.
-    $boletimBase = 'img/boletim/boletim_19_12_2026/Imagens atualização SITE (Boletim)';
+    $boletimBase = 'img/boletim/boletim_26_12_2026';
 
     $boletins = [
         // Com descrição (script DOCX) — ordem do script
@@ -91,6 +91,13 @@
         ],
         [
             'type' => 'image',
+            'src' => $boletimBase . '/SAÚDE.jpeg',
+            'alt' => 'Classe Vida e Saúde — recesso a partir de 22/12',
+            'title' => 'Classe de Saúde',
+            'text' => 'Estamos de férias. Retornaremos em março.',
+        ],
+        [
+            'type' => 'image',
             'src' => $boletimBase . '/Francês.jpeg',
             'alt' => 'Classe de Escola Sabatina em Francês',
             'title' => 'Classe de Francês',
@@ -102,13 +109,6 @@
             'alt' => 'Apoie um Desbravador — Campori DSA 2027',
             'title' => 'Apoie um Desbravador',
             'text' => 'O Clube de Desbravadores Cruzeiro do Sul convida nossa amada igreja a investir no futuro espiritual de nossas crianças no Campori da DSA 2027, em Barretos/SP. Adote um desbravador com sua oferta generosa e ajude a fortalecer a fé, moldar o caráter cristão e proporcionar uma experiência transformadora. Unam-se a nós nesta linda missão e façam a diferença nessa jornada inesquecível. Doe pelo aplicativo 7me no campo ofertas Desbravadores. Sua contribuição fará toda a diferença!',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Quartas de Poder 2026.jpg',
-            'alt' => 'Quartas de Poder',
-            'title' => 'Quartas de Poder',
-            'text' => 'Convidamos toda a comunidade para os cultos especiais do projeto Quartas de Poder, que serão realizados nas últimas quartas-feiras de cada mês, sempre às 19h30, com o tema "O Poder do Espírito". A programação das últimas quartas-feiras do mês é dedicada ao fortalecimento da vida de oração da igreja local, integrando momentos de louvor, orações de agradecimento e testemunhos de respostas de oração alcançadas pela nossa comunidade. Contamos com a sua presença para juntos buscarmos ao Senhor em oração.',
         ],
         [
             'type' => 'image',
@@ -151,13 +151,6 @@
             'alt' => 'Liberdade Religiosa e o Tempo do Fim',
             'title' => 'Liberdade Religiosa e o Tempo do Fim',
             'text' => 'Convidamos você para participar do Pequeno Grupo de Oração: Liberdade Religiosa no Tempo do Fim, um espaço semanal dedicado à comunhão e ao estudo da Palavra de Deus à luz das profecias bíblicas e dos acontecimentos contemporâneos. Nossos encontros ocorrem quinzenalmente às terças-feiras, às 20h, sempre em formato online. Participe, divulgue e ore por este projeto! “Orai sem cessar.” — 1 Tessalonicenses 5:17 Participe da reunião: https://teams.live.com/meet/9355849010881?p=1yeodiUPQHVWDUdvu3',
-        ],
-        [
-            'type' => 'image',
-            'src' => $boletimBase . '/Mutirão de Natal 2026.jpg',
-            'alt' => 'Mutirão de Natal 2026',
-            'title' => 'Mutirão de Natal',
-            'text' => 'Participe do Mutirão de Natal 2026! Período: 31/10 a 19/12 de 2026. Tema: “Amarás o teu próximo como a ti mesmo.” Mateus 22:39. Objetivos: ajudar nas despesas das instituições CEPAI, Instituto Crescer, Creche Semeando Esperança, ASA da Igreja Adventista do Sétimo Dia Central de Brasília e outras; levar o amor de Cristo por meio de ações solidárias. Meta: arrecadar R$ 450.000,00. Como participar: faça um PIX programado (12 parcelas) para a conta da Igreja no valor sugerido de R$ 190,00 por mês (pode ser mais ou menos). É possível doar via cartão de crédito em até 12 vezes sem juros. As doações serão distribuídas entre as instituições. Outras formas de ajudar: doe roupas, calçados, brinquedos, móveis e utensílios em bom estado. Esses itens serão vendidos em bazar solidário, com valores simbólicos, para ajudar as famílias carentes e arrecadar fundos para cestas básicas. Dados para doação — PIX: 61 99612-5450 (PIX exclusivo para o Mutirão de Natal). Enviar comprovante para o WhatsApp: (61) 99612-5450 Igreja Adventista Central de Brasília - Administração. Cartão de crédito: disponível no hall da Igreja, aos sábados, pela manhã. Contatos: Márcio Amorim (61) 98116-9297; Cezar Degraf (61) 99983-9658; Karin Gorski (ASA) (61) 98158-4700.',
         ],
         [
             'type' => 'image',
