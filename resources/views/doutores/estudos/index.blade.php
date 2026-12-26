@@ -1,19 +1,33 @@
 @extends('doutores.layouts.secured')
 
-@php $activeNav = 'doutores-estudos'; @endphp
+@php
+    $activeNav = 'doutores-estudos';
+    $openCreate = $errors->any() && old('_form') === 'create';
+    if ($openCreate && $errors->any()) {
+        view()->share('hideGlobalErrors', true);
+    }
+@endphp
 @section('title', 'Estudos bíblicos')
 @section('heading', 'Solicitações de estudo bíblico')
 
 @section('actions')
-    <button type="button" class="btn" onclick="var d=document.getElementById('novo-estudo'); d.open = true; d.scrollIntoView({behavior:'smooth'});"><i class="bi bi-plus-lg"></i> Nova solicitação</button>
+    <button type="button" class="btn" data-dd-modal-open="estudo-create-modal"><i class="bi bi-plus-lg"></i> Nova solicitação</button>
 @endsection
 
 @section('content')
-    <details id="novo-estudo" class="card" style="margin-bottom:20px;" {{ $errors->any() && old('nome_paciente') !== null ? 'open' : '' }}>
-        <summary class="card-head" style="cursor:pointer;"><h2>Registrar solicitação</h2></summary>
-        <div class="card-body">
-            <form method="POST" action="{{ route('doutores.estudos.store') }}" class="form-grid">
-                @csrf
+    <dialog id="estudo-create-modal" class="adm-dialog adm-dialog--form adm-dialog--wide" aria-labelledby="estudo-create-title" @if ($openCreate) data-open-on-load @endif>
+        <form method="POST" action="{{ route('doutores.estudos.store') }}">
+            @csrf
+            <input type="hidden" name="_form" value="create">
+            <div class="adm-form-modal-head">
+                <div>
+                    <h3 id="estudo-create-title">Registrar solicitação</h3>
+                    <p>Cadastre um pedido de estudo bíblico para acompanhamento.</p>
+                </div>
+                <button type="button" class="adm-form-modal-close" onclick="admCloseDialog('estudo-create-modal')" aria-label="Fechar"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="adm-form-modal-body">
+                @if ($openCreate) @include('doutores.partials.modal-errors') @endif
                 <div class="form-row">
                     <div class="field">
                         <label for="nome_paciente">Nome <span class="req">*</span></label>
@@ -63,10 +77,13 @@
                     <label for="observacoes">Observações</label>
                     <textarea id="observacoes" name="observacoes" rows="3" class="input" maxlength="5000">{{ old('observacoes') }}</textarea>
                 </div>
-                <div class="form-actions"><button type="submit" class="btn"><i class="bi bi-check-lg"></i> Registrar</button></div>
-            </form>
-        </div>
-    </details>
+            </div>
+            <div class="adm-form-modal-foot">
+                <button type="button" class="btn btn-secondary" onclick="admCloseDialog('estudo-create-modal')">Cancelar</button>
+                <button type="submit" class="btn"><i class="bi bi-check-lg"></i> Registrar</button>
+            </div>
+        </form>
+    </dialog>
 
     <div class="card">
         <form method="GET" class="filters">

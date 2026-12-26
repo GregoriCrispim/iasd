@@ -5,7 +5,7 @@
 @section('heading', 'Avisos')
 
 @section('actions')
-    <a href="{{ route('doutores.avisos.create') }}" class="btn"><i class="bi bi-plus-lg"></i> Novo aviso</a>
+    <button type="button" class="btn" data-dd-modal-open="aviso-create-modal"><i class="bi bi-plus-lg"></i> Novo aviso</button>
 @endsection
 
 @section('content')
@@ -43,4 +43,6 @@
         </div>
         <div class="adm-pagination">{{ $avisos->links() }}</div>
     </div>
+
+    @include('doutores.partials.aviso-modal')
 @endsection

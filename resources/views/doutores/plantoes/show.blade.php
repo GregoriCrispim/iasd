@@ -1,13 +1,20 @@
 @extends('doutores.layouts.secured')
 
-@php $activeNav = 'doutores-plantoes'; @endphp
+@php
+    $activeNav = 'doutores-voluntarios';
+    $ddOpenModal = (string) session('ddOpenModal', '');
+    $openEdit = $ddOpenModal === 'plantao-edit-modal' || ($errors->any() && old('_form') === 'edit');
+    if ($openEdit && $errors->any()) {
+        view()->share('hideGlobalErrors', true);
+    }
+@endphp
 @section('title', 'Plantão | '.$plantao->hospital)
 @section('heading', 'Plantão | '.$plantao->hospital)
 
 @section('actions')
-    <a href="{{ route('doutores.plantoes.index') }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
+    <a href="{{ route('doutores.voluntarios.index', ['aba' => 'plantoes']) }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
     <a href="{{ route('doutores.plantoes.equipes', $plantao) }}" class="btn btn-secondary"><i class="bi bi-diagram-3"></i> Equipes</a>
-    <a href="{{ route('doutores.plantoes.edit', $plantao) }}" class="btn"><i class="bi bi-pencil"></i> Editar</a>
+    <button type="button" class="btn" data-dd-modal-open="plantao-edit-modal"><i class="bi bi-pencil"></i> Editar</button>
 @endsection
 
 @section('content')
@@ -90,7 +97,7 @@
         <div class="card">
             <div class="card-head">
                 <h2>Avisos</h2>
-                <div class="adm-actions"><a href="{{ route('doutores.avisos.create', ['plantao_id' => $plantao->id]) }}" class="btn btn-secondary btn-sm"><i class="bi bi-plus-lg"></i> Novo aviso</a></div>
+                <div class="adm-actions"><button type="button" class="btn btn-secondary btn-sm" data-dd-modal-open="aviso-create-modal"><i class="bi bi-plus-lg"></i> Novo aviso</button></div>
             </div>
             <div class="card-body">
                 @forelse ($plantao->avisos as $a)
@@ -117,4 +124,17 @@
             </div>
         </div>
     </div>
+
+    <dialog id="plantao-edit-modal" class="adm-dialog adm-dialog--form adm-dialog--wide" aria-labelledby="ple-title" @if ($openEdit) data-open-on-load @endif>
+        @include('doutores.plantoes._form', [
+            'plantao' => $plantao,
+            'idPrefix' => 'ple',
+            'inModal' => true,
+            'modalId' => 'plantao-edit-modal',
+            'useOld' => old('_form') === 'edit',
+            'formHospitais' => $hospitais,
+        ])
+    </dialog>
+
+    @include('doutores.partials.aviso-modal')
 @endsection

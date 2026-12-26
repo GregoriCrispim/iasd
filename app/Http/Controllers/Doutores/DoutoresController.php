@@ -9,6 +9,7 @@ use App\Support\DoutoresAuth;
 use App\Support\DoutoresLogger;
 use App\Support\DoutoresPoloScope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 
 /**
  * Base dos controllers do módulo Doutores da Esperança (guard `doutores`).
@@ -127,5 +128,45 @@ abstract class DoutoresController extends Controller
     protected function log(string $acao, string $categoria = 'sistema', ?string $descricao = null, ?string $alvo = null, ?string $documento = null, string $severidade = 'info'): void
     {
         DoutoresLogger::record($acao, $categoria, $descricao, $this->user(), $alvo, $documento, $severidade);
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     */
+    protected function redirectOpeningModal(string $route, string $modalId, array $params = []): RedirectResponse
+    {
+        return redirect()->route($route, $params)->with('ddOpenModal', $modalId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     */
+    protected function configuracoesUrl(string $aba = 'dominios', array $query = []): string
+    {
+        if ($aba !== 'dominios') {
+            $query['aba'] = $aba;
+        }
+
+        return route('doutores.configuracoes', $query);
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     */
+    protected function plantoesGestaoUrl(array $query = []): string
+    {
+        $query['aba'] = 'plantoes';
+
+        return route('doutores.voluntarios.index', $query);
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     */
+    protected function publicacoesGestaoUrl(array $query = []): string
+    {
+        $query['aba'] = 'publicacoes';
+
+        return route('doutores.portal.edit', $query);
     }
 }

@@ -16,6 +16,7 @@
     --dd-border: #dbe5df;
     --dd-topbar-h: 5rem;
     --dd-sidebar-w: 17.5rem;
+    --dd-control-radius: 10px;
     /* Faixa institucional do DoutoresApp: verde → amarelo → vermelho → verde → azul */
     --dd-stripe: linear-gradient(90deg, #22c55e 0 20%, #facc15 20% 40%, #ef4444 40% 60%, #22c55e 60% 80%, #3b82f6 80% 100%);
 
@@ -40,6 +41,25 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+
+html.dd-modal-open,
+body.dd.dd-modal-open {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+body.dd.dd-modal-open {
+    position: fixed;
+    left: 0;
+    right: 0;
+    width: 100%;
+}
+body.dd dialog.adm-dialog {
+    overscroll-behavior: contain;
+}
+body.dd dialog.adm-dialog::backdrop {
+    overscroll-behavior: none;
+    touch-action: none;
+}
 
 body.dd {
     font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -126,7 +146,7 @@ body.dd .dd-btn-success:hover {
 .dd-nav a {
     display: flex; align-items: center; gap: .75rem;
     padding: .65rem .9rem; margin-bottom: 2px;
-    border-radius: 999px;
+    border-radius: var(--dd-control-radius);
     color: var(--dd-text) !important; font-weight: 500; font-size: .92rem;
     text-decoration: none !important;
 }
@@ -152,6 +172,54 @@ body.dd .dd-btn-success:hover {
 .dd-page-head h1 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; }
 .dd-page-head .adm-actions { margin-left: auto; display: flex; gap: .5rem; flex-wrap: wrap; }
 .dd-content { padding: 1.25rem 2rem 2rem; flex: 1; }
+.dd-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 2px;
+    margin: 0 0 18px;
+    padding: 0;
+    border-bottom: 1px solid var(--dd-border);
+}
+body.dd .dd-tabs__item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px 12px;
+    border: 0;
+    border-radius: var(--dd-control-radius) var(--dd-control-radius) 0 0;
+    background: transparent;
+    color: var(--dd-muted);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background .15s, color .15s;
+}
+body.dd .dd-tabs__item:hover {
+    background: #f8faf9;
+    color: var(--dd-text);
+    text-decoration: none;
+}
+body.dd .dd-tabs__item.is-active {
+    background: rgba(34, 197, 94, .1);
+    color: var(--dd-green-deeper);
+    font-weight: 600;
+}
+body.dd .dd-tabs__item.is-active::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: -1px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--dd-green);
+}
+body.dd .dd-tabs__item i {
+    font-size: 16px;
+    line-height: 1;
+}
 .dd-footer {
     border-top: 1px solid var(--dd-border);
     background: #fff;
@@ -164,7 +232,7 @@ body.dd .dd-btn-success:hover {
 /* Fundos mais escuros no estado normal para contraste AA do texto branco. */
 .dd-btn-brand, .dd-btn-success {
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-    border: 0; border-radius: 999px; cursor: pointer;
+    border: 0; border-radius: var(--dd-control-radius); cursor: pointer;
     padding: .75rem 1.6rem; font: inherit; font-weight: 700; font-size: .95rem;
     color: #fff !important; text-decoration: none !important;
     transition: background .15s, transform .15s, box-shadow .15s;
@@ -253,7 +321,7 @@ body.dd .dd-btn-success:hover {
     align-items: center;
     gap: 7px;
     padding: 9px 16px;
-    border-radius: 9px;
+    border-radius: var(--dd-control-radius);
     border: 1px solid transparent;
     background: var(--dd-green-deeper);
     color: #fff;
@@ -374,7 +442,7 @@ table.adm-table td.col-actions .row-actions {
     width: 100%;
     padding: 10px 12px;
     border: 1px solid var(--adm-border);
-    border-radius: 9px;
+    border-radius: var(--dd-control-radius);
     font-size: 14px;
     font-family: inherit;
     background: #fff;
@@ -596,6 +664,137 @@ dialog.adm-dialog .dlg-head h3 { margin: 0; font-size: 17px; }
 dialog.adm-dialog .dlg-body { padding: 14px 20px; }
 dialog.adm-dialog .dlg-foot { padding: 0 20px 20px; display: flex; justify-content: flex-end; gap: 10px; }
 
+/* ---------- Form modals (create / edit) ---------- */
+dialog.adm-dialog.adm-dialog--form {
+    width: min(720px, 94vw);
+    max-height: min(92vh, 920px);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(26, 46, 35, .28);
+    animation: admDialogIn .22s ease-out;
+    padding: 0;
+}
+dialog.adm-dialog.adm-dialog--form.adm-dialog--wide {
+    width: min(880px, 96vw);
+}
+dialog.adm-dialog.adm-dialog--form[open] {
+    display: flex;
+    flex-direction: column;
+}
+dialog.adm-dialog.adm-dialog--form[open] > form,
+dialog.adm-dialog.adm-dialog--form[open] > .adm-form-modal-shell {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+}
+dialog.adm-dialog.adm-dialog--form .adm-form-modal-head,
+dialog.adm-dialog.adm-dialog--form .adm-form-modal-foot {
+    flex: 0 0 auto;
+}
+dialog.adm-dialog.adm-dialog--form .adm-form-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+dialog.adm-dialog.adm-dialog--form::backdrop {
+    background: rgba(26, 46, 35, .58);
+    backdrop-filter: blur(6px);
+}
+@keyframes admDialogIn {
+    from { opacity: 0; transform: translateY(10px) scale(.98); }
+    to { opacity: 1; transform: none; }
+}
+.adm-form-modal-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 22px 22px 0;
+    position: relative;
+}
+.adm-form-modal-head h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    padding-right: 36px;
+}
+.adm-form-modal-head p {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--adm-muted);
+    line-height: 1.45;
+    padding-right: 36px;
+}
+.adm-album-modal-close,
+.adm-form-modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: #eef4f0;
+    color: #3f5648;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: background .15s, color .15s;
+}
+.adm-album-modal-close:hover,
+.adm-form-modal-close:hover {
+    background: #dce8e0;
+    color: var(--adm-text);
+}
+.adm-album-modal-close:focus,
+.adm-form-modal-close:focus {
+    outline: none;
+}
+.adm-album-modal-close:focus-visible,
+.adm-form-modal-close:focus-visible {
+    outline: 2px solid var(--dd-green);
+    outline-offset: 2px;
+}
+dialog.adm-dialog:focus {
+    outline: none;
+}
+.adm-form-modal-body {
+    padding: 18px 22px 8px;
+    display: grid;
+    gap: 16px;
+}
+.adm-form-modal-body .form-grid { gap: 16px; }
+.adm-form-modal-body .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: end;
+}
+.adm-form-modal-foot {
+    padding: 16px 22px 22px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    border-top: 1px solid var(--adm-border);
+    margin-top: 8px;
+    background: #f7faf8;
+}
+.adm-form-modal-body .dd-select.is-open {
+    z-index: 6;
+}
+@media (max-width: 560px) {
+    .adm-form-modal-body .form-row { grid-template-columns: 1fr; }
+    dialog.adm-dialog.adm-dialog--form { width: min(96vw, 720px); }
+}
+
 /* ---------- Confirm modal ---------- */
 dialog.adm-dialog.adm-dialog--confirm {
     width: min(440px, 94vw);
@@ -651,7 +850,7 @@ dialog.adm-dialog.adm-dialog--confirm::backdrop {
 
 
 /* ---------- Ajustes de marca sobre os componentes herdados ---------- */
-.btn { border-radius: 999px; padding: .6rem 1.25rem; font-weight: 600; background: var(--dd-green-deeper); color: #fff !important; }
+.btn { border-radius: var(--dd-control-radius); padding: .6rem 1.25rem; font-weight: 600; background: var(--dd-green-deeper); color: #fff !important; }
 .btn:hover { background: #166534; color: #fff !important; }
 .btn-secondary { background: #fff; color: var(--dd-text) !important; border-color: var(--dd-border); }
 .btn-secondary:hover { background: #ecf3ef; color: var(--dd-text) !important; }
@@ -660,8 +859,8 @@ dialog.adm-dialog.adm-dialog--confirm::backdrop {
 .btn-warning { background: #b45309; color: #fff !important; }
 .btn-sm { padding: .4rem .9rem; }
 .card { border-radius: 1.25rem; }
-.input, .select { border-radius: 999px; padding: .65rem 1.1rem; border-color: var(--dd-border); background: #fff; font-size: 14px; line-height: 1.25; box-sizing: border-box; }
-textarea.input { border-radius: 1.25rem; }
+.input, .select { border-radius: var(--dd-control-radius); padding: .65rem 1.1rem; border-color: var(--dd-border); background: #fff; font-size: 14px; line-height: 1.25; box-sizing: border-box; }
+textarea.input { border-radius: var(--dd-control-radius); }
 .input:focus, .select:focus, textarea.input:focus {
     border-color: var(--dd-green); box-shadow: 0 0 0 3px rgba(34, 197, 94, .2);
 }
@@ -696,7 +895,7 @@ table.adm-table tbody tr:hover { background: #f8fbf9; }
 .dd-field label { font-size: .85rem; font-weight: 600; }
 .dd-field label .req { color: #b91c1c; margin-left: .15rem; }
 .dd-field input[type=text], .dd-field input[type=email], .dd-field input[type=password], .dd-field input[type=tel], .dd-field select {
-    width: 100%; min-height: 2.5rem; padding: .65rem 1.1rem; border: 1px solid var(--dd-border); border-radius: 999px; font: inherit; font-size: 14px; line-height: 1.25; box-sizing: border-box; background: #fff; color: var(--dd-text);
+    width: 100%; min-height: 2.5rem; padding: .65rem 1.1rem; border: 1px solid var(--dd-border); border-radius: var(--dd-control-radius); font: inherit; font-size: 14px; line-height: 1.25; box-sizing: border-box; background: #fff; color: var(--dd-text);
 }
 .dd-field .dd-select-trigger {
     min-height: 2.5rem;
@@ -747,7 +946,7 @@ table.adm-table tbody tr:hover { background: #f8fbf9; }
     min-height: 2.5rem;
     padding: .65rem 1rem .65rem 1.1rem;
     border: 1px solid var(--dd-border);
-    border-radius: 999px;
+    border-radius: var(--dd-control-radius);
     background: #fff;
     color: var(--dd-text);
     font: inherit;

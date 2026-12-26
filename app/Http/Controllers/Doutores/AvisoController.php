@@ -51,30 +51,12 @@ class AvisoController extends DoutoresController
     /** Gestores: avisos enviados. */
     public function index(Request $request): View
     {
-        $query = Aviso::query()
-            ->with(['plantao', 'autor'])
-            ->withCount('leituras')
-            ->whereHas('plantao', fn (Builder $q) => $this->scopeByHospital($q))
-            ->when($request->filled('plantao_id'), fn (Builder $q) => $q->where('plantao_id', $request->integer('plantao_id')));
-
-        return view('doutores.avisos.index', [
-            'avisos' => $query->latest()->paginate(25)->withQueryString(),
-        ]);
+        return view('doutores.avisos.index', $this->indexData($request));
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): RedirectResponse
     {
-        $plantoes = $this->scopeByHospital(Plantao::query())
-            ->where('status', '!=', Plantao::STATUS_CANCELADO)
-            ->orderByDesc('data')
-            ->limit(100)
-            ->get();
-
-        return view('doutores.avisos.create', [
-            'plantoes' => $plantoes,
-            'plantaoId' => $request->integer('plantao_id') ?: null,
-            'equipeNumero' => $request->integer('equipe_numero') ?: null,
-        ]);
+        return $this->redirectOpeningModal('doutores.avisos.index', 'aviso-create-modal');
     }
 
     public function store(Request $request): RedirectResponse
@@ -138,5 +120,31 @@ class AvisoController extends DoutoresController
         );
 
         return back()->with('success', 'Aviso marcado como lido.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    protected function indexData(Request $request, array $extra = []): array
+    {
+        $query = Aviso::query()
+            ->with(['plantao', 'autor'])
+            ->withCount('leituras')
+            ->whereHas('plantao', fn (Builder $q) => $this->scopeByHospital($q))
+            ->when($request->filled('plantao_id'), fn (Builder $q) => $q->where('plantao_id', $request->integer('plantao_id')));
+
+        $plantoes = $this->scopeByHospital(Plantao::query())
+            ->where('status', '!=', Plantao::STATUS_CANCELADO)
+            ->orderByDesc('data')
+            ->limit(100)
+            ->get();
+
+        return array_merge([
+            'avisos' => $query->latest()->paginate(25)->withQueryString(),
+            'avisoPlantoes' => $plantoes,
+            'plantaoId' => $request->integer('plantao_id') ?: null,
+            'equipeNumero' => $request->integer('equipe_numero') ?: null,
+        ], $extra);
     }
 }

@@ -14,30 +14,14 @@ use Illuminate\View\View;
 
 class PlantaoController extends DoutoresController
 {
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
-        $query = $this->scopeByHospital(Plantao::query())
-            ->withCount([
-                'inscricoes as inscricoes_ativas_count' => fn (Builder $q) => $q->whereIn('status', [Inscricao::STATUS_PENDENTE, Inscricao::STATUS_CONFIRMADA]),
-                'inscricoes as inscricoes_pendentes_count' => fn (Builder $q) => $q->where('status', Inscricao::STATUS_PENDENTE),
-            ])
-            ->when($request->filled('status'), fn (Builder $q) => $q->where('status', $request->string('status')->toString()))
-            ->when($request->filled('hospital'), fn (Builder $q) => $q->where('hospital', $request->string('hospital')->toString()))
-            ->when($request->filled('de'), fn (Builder $q) => $q->whereDate('data', '>=', $request->string('de')->toString()))
-            ->when($request->filled('ate'), fn (Builder $q) => $q->whereDate('data', '<=', $request->string('ate')->toString()));
-
-        return view('doutores.plantoes.index', [
-            'plantoes' => $query->orderByDesc('data')->orderByDesc('id')->paginate(25)->withQueryString(),
-            'hospitais' => $this->hospitalNames(),
-        ]);
+        return redirect()->route('doutores.voluntarios.index', ['aba' => 'plantoes'] + $request->query());
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
-        return view('doutores.plantoes.create', $this->formData(new Plantao([
-            'status' => Plantao::STATUS_ABERTO,
-            'tipo' => 'visita_mensal',
-        ])));
+        return $this->redirectOpeningModal('doutores.voluntarios.index', 'plantao-create-modal', ['aba' => 'plantoes']);
     }
 
     public function store(Request $request): RedirectResponse
@@ -59,14 +43,19 @@ class PlantaoController extends DoutoresController
 
         $plantao->load(['inscricoes.user', 'avisos', 'testemunhos.user']);
 
-        return view('doutores.plantoes.show', ['plantao' => $plantao]);
+        return view('doutores.plantoes.show', array_merge($this->formData($plantao), [
+            'plantao' => $plantao,
+            'avisoPlantoes' => $this->avisoPlantoes(),
+            'plantaoId' => $plantao->id,
+            'equipeNumero' => null,
+        ]));
     }
 
-    public function edit(Plantao $plantao): View
+    public function edit(Plantao $plantao): RedirectResponse
     {
         $this->assertHospital($plantao->hospital);
 
-        return view('doutores.plantoes.edit', $this->formData($plantao));
+        return $this->redirectOpeningModal('doutores.voluntarios.index', 'plantao-edit-modal-'.$plantao->id, ['aba' => 'plantoes']);
     }
 
     public function update(Request $request, Plantao $plantao): RedirectResponse
@@ -93,7 +82,7 @@ class PlantaoController extends DoutoresController
 
         $this->log('plantao.removido', 'plantao', "Plantão #{$id} removido.", null, "plantao:{$id}", 'warning');
 
-        return redirect()->route('doutores.plantoes.index')->with('success', 'Plantão removido.');
+        return redirect()->to($this->plantoesGestaoUrl())->with('success', 'Plantão removido.');
     }
 
     public function registerResults(Request $request, Plantao $plantao): RedirectResponse
@@ -134,6 +123,9 @@ class PlantaoController extends DoutoresController
         return view('doutores.plantoes.equipes', [
             'plantao' => $plantao,
             'equipes' => $plantao->equipes ?? [],
+            'avisoPlantoes' => $this->avisoPlantoes(),
+            'plantaoId' => $plantao->id,
+            'equipeNumero' => request()->integer('equipe_numero') ?: null,
         ]);
     }
 
@@ -237,6 +229,54 @@ class PlantaoController extends DoutoresController
             'funcoes' => Dominio::opcoes('funcao'),
             'turnos' => Dominio::opcoes('turno_preferido'),
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    public function indexData(Request $request, array $extra = []): array
+    {
+        $query = $this->scopeByHospital(Plantao::query())
+            ->withCount([
+                'inscricoes as inscricoes_ativas_count' => fn (Builder $q) => $q->whereIn('status', [Inscricao::STATUS_PENDENTE, Inscricao::STATUS_CONFIRMADA]),
+                'inscricoes as inscricoes_pendentes_count' => fn (Builder $q) => $q->where('status', Inscricao::STATUS_PENDENTE),
+            ])
+            ->when($request->filled('status'), fn (Builder $q) => $q->where('status', $request->string('status')->toString()))
+            ->when($request->filled('hospital'), fn (Builder $q) => $q->where('hospital', $request->string('hospital')->toString()))
+            ->when($request->filled('de'), fn (Builder $q) => $q->whereDate('data', '>=', $request->string('de')->toString()))
+            ->when($request->filled('ate'), fn (Builder $q) => $q->whereDate('data', '<=', $request->string('ate')->toString()));
+
+        $defaults = [
+            'plantoes' => $query->orderByDesc('data')->orderByDesc('id')->paginate(25)->withQueryString(),
+            'hospitais' => $this->hospitalNames(),
+        ];
+
+        $form = $this->formData(new Plantao([
+            'status' => Plantao::STATUS_ABERTO,
+            'tipo' => 'visita_mensal',
+        ]));
+
+        $editHospitais = $this->hospitalNames();
+
+        return array_merge($defaults, [
+            'plantao' => $form['plantao'],
+            'formHospitais' => $form['hospitais'],
+            'editHospitais' => $editHospitais,
+            'hospitaisInfo' => Hospital::query()->whereIn('nome', $editHospitais)->get(['nome', 'endereco', 'cidade'])->keyBy('nome'),
+        ], $extra);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Plantao>
+     */
+    protected function avisoPlantoes()
+    {
+        return $this->scopeByHospital(Plantao::query())
+            ->where('status', '!=', Plantao::STATUS_CANCELADO)
+            ->orderByDesc('data')
+            ->limit(100)
+            ->get();
     }
 
     /**

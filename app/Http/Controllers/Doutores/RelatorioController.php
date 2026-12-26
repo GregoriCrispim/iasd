@@ -7,13 +7,21 @@ use App\Models\Doutores\Plantao;
 use App\Models\Doutores\Profile;
 use App\Support\DoutoresPoloScope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RelatorioController extends DoutoresController
 {
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
+    {
+        return redirect()->route('doutores.dashboard', ['aba' => 'relatorios'] + $request->query());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function indexData(Request $request): array
     {
         $plantoes = $this->plantoesQuery($request)
             ->withCount(['inscricoes as presentes_count' => fn (Builder $q) => $q->where('status', Inscricao::STATUS_CONFIRMADA)])
@@ -32,12 +40,12 @@ class RelatorioController extends DoutoresController
 
         $voluntarios = $this->voluntariosQuery($request)->count();
 
-        return view('doutores.relatorios.index', [
+        return [
             'plantoes' => $plantoes,
             'totais' => $totais,
             'voluntariosTotal' => $voluntarios,
             'hospitais' => $this->hospitalNames(),
-        ]);
+        ];
     }
 
     public function export(Request $request): StreamedResponse

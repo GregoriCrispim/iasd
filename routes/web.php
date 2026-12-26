@@ -267,9 +267,13 @@ Route::prefix('doutores')->name('doutores.')->group(function () {
         // Coordenação e administração
         Route::middleware('doutores.perfil:manager')->group(function () {
             Route::get('/', [D\HomeController::class, 'index'])->name('home');
-            Route::get('/dashboard', [D\DashboardController::class, 'index'])->name('dashboard');
+            Route::get('/dashboard/{aba?}', [D\DashboardController::class, 'index'])
+                ->whereIn('aba', ['relatorios'])
+                ->name('dashboard');
 
-            Route::get('/voluntarios', [D\VoluntarioController::class, 'index'])->name('voluntarios.index');
+            Route::get('/voluntarios/{aba?}', [D\VoluntarioController::class, 'index'])
+                ->where('aba', 'plantoes')
+                ->name('voluntarios.index');
             Route::post('/voluntarios', [D\VoluntarioController::class, 'store'])->name('voluntarios.store');
             Route::get('/voluntarios/{profile}', [D\VoluntarioController::class, 'show'])->name('voluntarios.show');
             Route::put('/voluntarios/{profile}', [D\VoluntarioController::class, 'update'])->name('voluntarios.update');
@@ -307,6 +311,10 @@ Route::prefix('doutores')->name('doutores.')->group(function () {
 
         // Somente administradores do módulo
         Route::middleware('doutores.perfil:administrador')->group(function () {
+            Route::get('/configuracoes/{aba?}', [D\ConfiguracaoController::class, 'index'])
+                ->whereIn('aba', ['dominios', 'hospitais', 'usuarios', 'logs'])
+                ->name('configuracoes');
+
             Route::get('/usuarios', [D\UsuarioController::class, 'index'])->name('usuarios.index');
             Route::post('/usuarios', [D\UsuarioController::class, 'store'])->name('usuarios.store');
             Route::put('/usuarios/{usuario}', [D\UsuarioController::class, 'update'])->name('usuarios.update');
@@ -340,7 +348,9 @@ Route::prefix('doutores')->name('doutores.')->group(function () {
             Route::put('/gestao/publicacoes/comentarios/{comentario}', [D\PublicacaoController::class, 'moderarComentario'])->name('publicacoes.comentarios.moderar');
             Route::delete('/gestao/publicacoes/comentarios/{comentario}', [D\PublicacaoController::class, 'destroyComentario'])->name('publicacoes.comentarios.destroy');
 
-            Route::get('/portal', [D\PortalController::class, 'edit'])->name('portal.edit');
+            Route::get('/portal/{aba?}', [D\PortalController::class, 'edit'])
+                ->where('aba', 'publicacoes')
+                ->name('portal.edit');
             Route::put('/portal', [D\PortalController::class, 'update'])->name('portal.update');
 
             Route::get('/logs', [D\LogController::class, 'index'])->name('logs.index');

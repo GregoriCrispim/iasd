@@ -9,11 +9,17 @@ use Illuminate\View\View;
 
 class PortalController extends DoutoresController
 {
-    public function edit(): View
+    public function edit(Request $request, PublicacaoController $publicacoes, ?string $aba = null): View
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.portal.edit', ['config' => $this->config()]);
+        $aba = $aba === 'publicacoes' ? 'publicacoes' : 'informacoes';
+
+        $data = $aba === 'publicacoes'
+            ? $publicacoes->indexData()
+            : ['config' => $this->config()];
+
+        return view('doutores.portal.index', $data + ['aba' => $aba]);
     }
 
     public function update(Request $request): RedirectResponse
@@ -33,7 +39,7 @@ class PortalController extends DoutoresController
 
         $this->log('portal.atualizado', 'portal', 'Configurações do portal atualizadas.');
 
-        return back()->with('success', 'Portal atualizado.');
+        return redirect()->route('doutores.portal.edit')->with('success', 'Portal atualizado.');
     }
 
     protected function config(): PortalConfig

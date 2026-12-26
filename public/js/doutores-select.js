@@ -20,6 +20,15 @@
                 wrap.classList.remove('is-open');
                 const trigger = wrap.querySelector('.dd-select-trigger');
                 if (trigger) trigger.setAttribute('aria-expanded', 'false');
+                const menu = wrap.querySelector('.dd-select-menu');
+                if (menu) {
+                    menu.style.position = '';
+                    menu.style.left = '';
+                    menu.style.top = '';
+                    menu.style.width = '';
+                    menu.style.right = '';
+                    menu.style.zIndex = '';
+                }
             }
         });
     }
@@ -74,6 +83,29 @@
             label.classList.toggle('is-placeholder', isPlaceholder(select));
         }
 
+        function resetMenuPosition() {
+            menu.style.position = '';
+            menu.style.left = '';
+            menu.style.top = '';
+            menu.style.width = '';
+            menu.style.right = '';
+            menu.style.zIndex = '';
+        }
+
+        function positionMenu() {
+            if (!select.closest('dialog')) {
+                resetMenuPosition();
+                return;
+            }
+            const rect = trigger.getBoundingClientRect();
+            menu.style.position = 'fixed';
+            menu.style.left = rect.left + 'px';
+            menu.style.top = (rect.bottom + 6) + 'px';
+            menu.style.width = rect.width + 'px';
+            menu.style.right = 'auto';
+            menu.style.zIndex = '10080';
+        }
+
         function rebuildOptions() {
             menu.innerHTML = '';
             Array.from(select.options).forEach((opt, index) => {
@@ -114,6 +146,8 @@
             closeAll(wrap);
             wrap.classList.toggle('is-open', willOpen);
             trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (willOpen) positionMenu();
+            else resetMenuPosition();
         });
 
         select.addEventListener('change', () => {
@@ -158,6 +192,12 @@
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeAll();
     });
+
+    document.addEventListener('scroll', (e) => {
+        if (e.target && e.target.classList && e.target.classList.contains('adm-form-modal-body')) {
+            closeAll();
+        }
+    }, true);
 
     window.ddInitSelects = init;
 })();

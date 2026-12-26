@@ -47,7 +47,7 @@
     <div class="card" style="margin-bottom:20px;">
         <div class="card-head">
             <h2>Próximos plantões</h2>
-            <div class="adm-actions"><a href="{{ route('doutores.plantoes.index') }}" class="btn btn-secondary btn-sm">Ver todos</a></div>
+            <div class="adm-actions"><a href="{{ route('doutores.voluntarios.index', ['aba' => 'plantoes']) }}" class="btn btn-secondary btn-sm">Ver todos</a></div>
         </div>
         <div class="table-wrap">
             <table class="adm-table">

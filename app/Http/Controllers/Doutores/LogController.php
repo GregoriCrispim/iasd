@@ -4,15 +4,23 @@ namespace App\Http\Controllers\Doutores;
 
 use App\Models\Doutores\LogEntry;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class LogController extends DoutoresController
 {
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
+        return redirect()->to($this->configuracoesUrl('logs', $request->query()));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function indexData(Request $request): array
+    {
         $logs = LogEntry::query()
             ->when($request->filled('categoria'), fn (Builder $q) => $q->where('categoria', $request->string('categoria')->toString()))
             ->when($request->filled('severidade'), fn (Builder $q) => $q->where('severidade', $request->string('severidade')->toString()))
@@ -30,9 +38,9 @@ class LogController extends DoutoresController
             ->paginate(50)
             ->withQueryString();
 
-        return view('doutores.logs.index', [
+        return [
             'logs' => $logs,
             'categorias' => LogEntry::query()->distinct()->orderBy('categoria')->pluck('categoria'),
-        ]);
+        ];
     }
 }

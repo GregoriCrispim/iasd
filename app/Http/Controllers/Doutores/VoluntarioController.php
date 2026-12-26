@@ -21,7 +21,21 @@ use Illuminate\View\View;
 
 class VoluntarioController extends DoutoresController
 {
-    public function index(Request $request): View
+    public function index(Request $request, PlantaoController $plantoes, ?string $aba = null): View
+    {
+        $aba = $aba === 'plantoes' ? 'plantoes' : 'voluntarios';
+
+        $data = $aba === 'plantoes'
+            ? $plantoes->indexData($request)
+            : $this->indexData($request);
+
+        return view('doutores.voluntarios.index', $data + ['aba' => $aba]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function indexData(Request $request): array
     {
         $user = $this->user();
 
@@ -48,14 +62,14 @@ class VoluntarioController extends DoutoresController
             ->paginate(30)
             ->withQueryString();
 
-        return view('doutores.voluntarios.index', [
+        return [
             'profiles' => $profiles,
             'hospitais' => $this->hospitalNames(),
             'hospitaisAtivos' => $this->hospitalNames(true),
             'funcoes' => Dominio::opcoes('funcao'),
             'igrejas' => Dominio::opcoes('igreja'),
-            'openCreate' => $request->boolean('novo') || old('_form') === 'create',
-        ]);
+            'openCreate' => old('_form') === 'create',
+        ];
     }
 
     public function show(Profile $profile): View

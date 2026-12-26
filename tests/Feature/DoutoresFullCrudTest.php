@@ -219,7 +219,8 @@ class DoutoresFullCrudTest extends TestCase
         $this->assertSame('SMHN', $plantao->endereco);
 
         $this->get(route('doutores.plantoes.show', $plantao))->assertOk()->assertSee('HRAN');
-        $this->get(route('doutores.plantoes.edit', $plantao))->assertOk();
+        $this->get(route('doutores.plantoes.edit', $plantao))->assertRedirect(route('doutores.voluntarios.index', ['aba' => 'plantoes']));
+        $this->get(route('doutores.voluntarios.index', ['aba' => 'plantoes']))->assertOk()->assertSee('plantao-edit-modal-'.$plantao->id, false);
 
         $this->put(route('doutores.plantoes.update', $plantao), $this->plantaoPayload('HRAN', [
             'tipo' => 'visita_especial',
@@ -270,10 +271,13 @@ class DoutoresFullCrudTest extends TestCase
         $this->assertNull($plantao->fresh()->equipes);
 
         $this->delete(route('doutores.plantoes.destroy', $plantao))
-            ->assertRedirect(route('doutores.plantoes.index'));
+            ->assertRedirect(route('doutores.voluntarios.index', ['aba' => 'plantoes']));
         $this->assertDatabaseMissing('doutores_plantoes', ['id' => $plantao->id]);
 
         // Voluntário não acessa gestão de plantões
+        $this->asDoutores($vol, 'voluntario')
+            ->get(route('doutores.voluntarios.index', ['aba' => 'plantoes']))
+            ->assertForbidden();
         $this->asDoutores($vol, 'voluntario')
             ->get(route('doutores.plantoes.index'))
             ->assertForbidden();
@@ -719,7 +723,7 @@ class DoutoresFullCrudTest extends TestCase
         $this->assertDatabaseMissing('doutores_comentarios_publicacao', ['id' => $coment->id]);
 
         $this->asDoutores($coord, 'coordenador')
-            ->get(route('doutores.publicacoes.index'))
+            ->get(route('doutores.portal.edit', ['aba' => 'publicacoes']))
             ->assertForbidden();
     }
 
@@ -762,21 +766,23 @@ class DoutoresFullCrudTest extends TestCase
             'doutores_roles' => ['doutores_voluntario'],
         ])->assertSessionHasErrors('password');
 
-        $this->get(route('doutores.relatorios.index'))->assertOk();
+        $this->get(route('doutores.dashboard', ['aba' => 'relatorios']))->assertOk();
         $this->get(route('doutores.relatorios.export', ['tipo' => 'plantoes']))->assertOk();
         $this->get(route('doutores.relatorios.export', ['tipo' => 'voluntarios']))->assertOk();
         $this->get(route('doutores.dashboard'))->assertOk();
-        $this->get(route('doutores.logs.index'))->assertOk();
+        $this->get(route('doutores.configuracoes', ['aba' => 'logs']))->assertOk();
 
         $this->asDoutores($vol, 'voluntario');
         $this->get(route('doutores.dashboard'))->assertForbidden();
         $this->get(route('doutores.relatorios.index'))->assertForbidden();
+        $this->get(route('doutores.configuracoes'))->assertForbidden();
         $this->get(route('doutores.logs.index'))->assertForbidden();
         $this->get(route('doutores.usuarios.index'))->assertForbidden();
 
         $this->asDoutores($coord, 'coordenador');
         $this->get(route('doutores.dashboard'))->assertOk();
         $this->get(route('doutores.relatorios.export', ['tipo' => 'plantoes']))->assertOk();
+        $this->get(route('doutores.configuracoes'))->assertForbidden();
         $this->get(route('doutores.logs.index'))->assertForbidden();
         $this->get(route('doutores.usuarios.index'))->assertForbidden();
         $this->get(route('doutores.area.inicio'))->assertForbidden();
@@ -799,7 +805,7 @@ class DoutoresFullCrudTest extends TestCase
                 'email' => 'hibrido-crud@ex.com',
                 'password' => 'senha12345',
                 'doutores_roles' => ['doutores_admin'],
-            ])->assertRedirect(route('doutores.usuarios.index'));
+            ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
 
         $cms = $cms->fresh('roles');
         $this->assertEqualsCanonicalizing(['super_admin', 'doutores_admin'], $cms->roles->pluck('name')->all());

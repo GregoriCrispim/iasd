@@ -1,6 +1,6 @@
 @extends('doutores.layouts.secured')
 
-@php $activeNav = 'doutores-plantoes'; @endphp
+@php $activeNav = 'doutores-voluntarios'; @endphp
 @section('title', 'Equipes | '.$plantao->hospital)
 @section('heading', 'Equipes | '.$plantao->hospital.' ('.$plantao->data?->format('d/m/Y').')')
 
@@ -34,7 +34,7 @@
                 <h2>{{ $e['nome'] ?? 'Equipe '.($e['numero'] ?? '') }}</h2>
                 <div class="adm-actions">
                     <span class="badge badge-gray">{{ count($e['membros'] ?? []) }} pessoa(s)</span>
-                    <a href="{{ route('doutores.avisos.create', ['plantao_id' => $plantao->id, 'equipe_numero' => $e['numero'] ?? null]) }}" class="btn btn-secondary btn-sm"><i class="bi bi-megaphone"></i> Avisar equipe</a>
+                    <button type="button" class="btn btn-secondary btn-sm" data-dd-modal-open="aviso-create-modal" data-aviso-equipe="{{ $e['numero'] ?? '' }}"><i class="bi bi-megaphone"></i> Avisar equipe</button>
                 </div>
             </div>
             <div class="table-wrap">
@@ -56,4 +56,19 @@
     @endforelse
 
     <p class="muted-sm">Inscrições ativas atualmente: {{ $plantao->inscricoes->whereIn('status', ['pendente', 'confirmada'])->count() }}.</p>
+
+    @include('doutores.partials.aviso-modal')
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-aviso-equipe]');
+        if (!btn) return;
+        var input = document.getElementById('aviso-equipe-numero');
+        if (input) input.value = btn.getAttribute('data-aviso-equipe') || '';
+        var plantao = document.getElementById('aviso-plantao-id');
+        if (plantao) plantao.value = '{{ $plantao->id }}';
+    });
+</script>
+@endpush

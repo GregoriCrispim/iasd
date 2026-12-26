@@ -12,7 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 
 /**
  * Usuários do portal Doutores (somente administradores do módulo).
@@ -28,10 +27,18 @@ class UsuarioController extends DoutoresController
         DoutoresAuth::ROLE_VOL => 'Voluntário',
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
+        return redirect()->to($this->configuracoesUrl('usuarios', $request->query()));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function indexData(Request $request): array
+    {
         $q = trim((string) $request->input('q', ''));
 
         $usuarios = $this->doutoresUsersQuery()
@@ -43,20 +50,13 @@ class UsuarioController extends DoutoresController
             ->paginate(20)
             ->withQueryString();
 
-        $edit = null;
-        $editId = $request->integer('editar');
-        if ($editId > 0) {
-            $edit = $this->doutoresUsersQuery()->with(['roles', 'doutoresProfile', 'doutoresPolos'])->find($editId);
-        }
-
-        return view('doutores.usuarios.index', [
+        return [
             'usuarios' => $usuarios,
-            'edit' => $edit,
             'q' => $q,
             'roleLabels' => self::ROLE_LABELS,
             'polos' => Polo::query()->orderBy('nome')->get(['id', 'nome']),
             'autoId' => $this->user()->id,
-        ]);
+        ];
     }
 
     public function store(Request $request): RedirectResponse
@@ -136,7 +136,7 @@ class UsuarioController extends DoutoresController
             $msg .= ' Senha temporária: '.$senha.' (anote e repasse ao usuário).';
         }
 
-        return redirect()->route('doutores.usuarios.index')->with('success', $msg);
+        return redirect()->to($this->configuracoesUrl('usuarios'))->with('success', $msg);
     }
 
     public function update(Request $request, User $usuario): RedirectResponse
@@ -185,7 +185,7 @@ class UsuarioController extends DoutoresController
 
         $this->log('usuario.atualizado', 'usuario', 'Usuário atualizado. Papéis: '.implode(', ', $roles).'.', $usuario->email);
 
-        return redirect()->route('doutores.usuarios.index')->with('success', 'Usuário atualizado.');
+        return redirect()->to($this->configuracoesUrl('usuarios'))->with('success', 'Usuário atualizado.');
     }
 
     public function destroy(User $usuario): RedirectResponse
@@ -210,14 +210,14 @@ class UsuarioController extends DoutoresController
             $usuario->doutoresProfile?->delete();
             $this->log('usuario.removido', 'usuario', 'Acesso Doutores removido (conta do site preservada).', $email, null, 'warning');
 
-            return redirect()->route('doutores.usuarios.index')->with('success', 'Acesso Doutores removido. A conta do site foi preservada.');
+            return redirect()->to($this->configuracoesUrl('usuarios'))->with('success', 'Acesso Doutores removido. A conta do site foi preservada.');
         }
 
         $usuario->delete();
 
         $this->log('usuario.removido', 'usuario', 'Usuário removido.', $email, null, 'warning');
 
-        return redirect()->route('doutores.usuarios.index')->with('success', 'Usuário removido.');
+        return redirect()->to($this->configuracoesUrl('usuarios'))->with('success', 'Usuário removido.');
     }
 
     /**

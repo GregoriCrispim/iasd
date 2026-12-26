@@ -8,31 +8,21 @@ use App\Support\DoutoresStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 
 class PublicacaoController extends DoutoresController
 {
-    public function index(): View
+    public function index(): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.publicacoes.index', [
-            'publicacoes' => Publicacao::query()
-                ->with('autor')
-                ->withCount([
-                    'comentarios',
-                    'comentarios as comentarios_pendentes_count' => fn ($q) => $q->where('status', 'pendente'),
-                ])
-                ->latest()
-                ->paginate(20),
-        ]);
+        return redirect()->to($this->publicacoesGestaoUrl());
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.publicacoes.form', ['publicacao' => new Publicacao(['status' => 'publicado'])]);
+        return $this->redirectOpeningModal('doutores.portal.edit', 'publicacao-create-modal', ['aba' => 'publicacoes']);
     }
 
     public function store(Request $request): RedirectResponse
@@ -52,16 +42,14 @@ class PublicacaoController extends DoutoresController
 
         $this->log('publicacao.criada', 'publicacao', "Publicação '{$publicacao->titulo}' criada.", null, "publicacao:{$publicacao->id}");
 
-        return redirect()->route('doutores.publicacoes.edit', $publicacao)->with('success', 'Publicação criada.');
+        return redirect()->to($this->publicacoesGestaoUrl())->with('success', 'Publicação criada.');
     }
 
-    public function edit(Publicacao $publicacao): View
+    public function edit(Publicacao $publicacao): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
-        $publicacao->load(['comentarios' => fn ($q) => $q->latest()]);
-
-        return view('doutores.publicacoes.form', ['publicacao' => $publicacao]);
+        return $this->redirectOpeningModal('doutores.portal.edit', 'publicacao-edit-modal-'.$publicacao->id, ['aba' => 'publicacoes']);
     }
 
     public function update(Request $request, Publicacao $publicacao): RedirectResponse
@@ -89,7 +77,7 @@ class PublicacaoController extends DoutoresController
 
         $this->log('publicacao.atualizada', 'publicacao', "Publicação #{$publicacao->id} atualizada.", null, "publicacao:{$publicacao->id}");
 
-        return redirect()->route('doutores.publicacoes.edit', $publicacao)->with('success', 'Publicação atualizada.');
+        return redirect()->to($this->publicacoesGestaoUrl())->with('success', 'Publicação atualizada.');
     }
 
     public function destroy(Publicacao $publicacao): RedirectResponse
@@ -105,7 +93,7 @@ class PublicacaoController extends DoutoresController
 
         $this->log('publicacao.removida', 'publicacao', "Publicação '{$titulo}' removida.", null, null, 'warning');
 
-        return redirect()->route('doutores.publicacoes.index')->with('success', 'Publicação removida.');
+        return redirect()->to($this->publicacoesGestaoUrl())->with('success', 'Publicação removida.');
     }
 
     /** Moderação de comentários públicos. */
@@ -121,18 +109,41 @@ class PublicacaoController extends DoutoresController
 
         $this->log('comentario.moderado', 'publicacao', "Comentário #{$comentario->id} marcado como {$data['status']}.", $comentario->nome, "publicacao:{$comentario->publicacao_id}");
 
-        return back()->with('success', 'Comentário atualizado.');
+        return back()
+            ->with('success', 'Comentário atualizado.')
+            ->with('ddOpenModal', 'publicacao-edit-modal-'.$comentario->publicacao_id);
     }
 
     public function destroyComentario(ComentarioPublicacao $comentario): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
+        $publicacaoId = $comentario->publicacao_id;
         $comentario->delete();
 
         $this->log('comentario.removido', 'publicacao', "Comentário #{$comentario->id} removido.", $comentario->nome, null, 'warning');
 
-        return back()->with('success', 'Comentário removido.');
+        return back()
+            ->with('success', 'Comentário removido.')
+            ->with('ddOpenModal', 'publicacao-edit-modal-'.$publicacaoId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    public function indexData(array $extra = []): array
+    {
+        return array_merge([
+            'publicacoes' => Publicacao::query()
+                ->with(['autor', 'comentarios' => fn ($q) => $q->latest()])
+                ->withCount([
+                    'comentarios',
+                    'comentarios as comentarios_pendentes_count' => fn ($q) => $q->where('status', 'pendente'),
+                ])
+                ->latest()
+                ->paginate(20),
+        ], $extra);
     }
 
     /**

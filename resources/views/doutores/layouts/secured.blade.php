@@ -86,28 +86,31 @@
                 <a href="{{ route('doutores.polos.index') }}" class="{{ $active === 'doutores-polos' ? 'active' : '' }}"><i class="bi bi-geo-alt"></i> Polos</a>
             @endif
             <a href="{{ route('doutores.voluntarios.index') }}" class="{{ $active === 'doutores-voluntarios' ? 'active' : '' }}"><i class="bi bi-people"></i> Voluntários</a>
-            <a href="{{ route('doutores.plantoes.index') }}" class="{{ $active === 'doutores-plantoes' ? 'active' : '' }}"><i class="bi bi-calendar-check"></i> Plantões</a>
             <a href="{{ route('doutores.avisos.index') }}" class="{{ $active === 'doutores-avisos' ? 'active' : '' }}"><i class="bi bi-megaphone"></i> Avisos</a>
             <a href="{{ route('doutores.dashboard') }}" class="{{ $active === 'doutores-dashboard' ? 'active' : '' }}"><i class="bi bi-bar-chart"></i> Dashboard</a>
-            <a href="{{ route('doutores.relatorios.index') }}" class="{{ $active === 'doutores-relatorios' ? 'active' : '' }}"><i class="bi bi-file-earmark-bar-graph"></i> Relatórios</a>
             <a href="{{ route('doutores.estudos.index') }}" class="{{ $active === 'doutores-estudos' ? 'active' : '' }}"><i class="bi bi-book"></i> Estudos Bíblicos</a>
             <a href="{{ route('doutores.anexos.index') }}" class="{{ $active === 'doutores-anexos' ? 'active' : '' }}"><i class="bi bi-paperclip"></i> Documentos</a>
             @if ($dIsAdmin)
-                <div class="dd-nav-group">Configuração</div>
-                <a href="{{ route('doutores.dominios.index') }}" class="{{ $active === 'doutores-dominios' ? 'active' : '' }}"><i class="bi bi-list-check"></i> Domínios</a>
-                <a href="{{ route('doutores.hospitais.index') }}" class="{{ $active === 'doutores-hospitais' ? 'active' : '' }}"><i class="bi bi-hospital"></i> Hospitais</a>
-                <a href="{{ route('doutores.usuarios.index') }}" class="{{ $active === 'doutores-usuarios' ? 'active' : '' }}"><i class="bi bi-person-gear"></i> Usuários e perfis</a>
-                <a href="{{ route('doutores.logs.index') }}" class="{{ $active === 'doutores-logs' ? 'active' : '' }}"><i class="bi bi-clock-history"></i> Logs de Segurança</a>
-                <div class="dd-nav-group">Portal</div>
-                <a href="{{ route('doutores.portal.edit') }}" class="{{ $active === 'doutores-portal' ? 'active' : '' }}"><i class="bi bi-window-sidebar"></i> Informações do Portal</a>
-                <a href="{{ route('doutores.publicacoes.index') }}" class="{{ $active === 'doutores-publicacoes' ? 'active' : '' }}"><i class="bi bi-newspaper"></i> Publicações</a>
+                <a href="{{ route('doutores.configuracoes') }}" class="{{ $active === 'doutores-configuracoes' ? 'active' : '' }}"><i class="bi bi-gear"></i> Configurações</a>
+                <a href="{{ route('doutores.portal.edit') }}" class="{{ $active === 'doutores-portal' ? 'active' : '' }}"><i class="bi bi-window-sidebar"></i> Portal</a>
             @endif
         @endif
-
-        <div class="dd-nav-group">Portal público</div>
-        <a href="{{ route('doutores.public.publicacoes.index') }}" target="_blank" rel="noopener"><i class="bi bi-newspaper"></i> Publicações</a>
     </nav>
 </aside>
+<script>
+    (function () {
+        var sidebar = document.getElementById('ddSidebar');
+        if (!sidebar) return;
+        try {
+            var saved = sessionStorage.getItem('dd-sidebar-scroll');
+            if (saved === null) return;
+            var top = parseInt(saved, 10);
+            if (isNaN(top)) return;
+            sidebar.scrollTop = Math.max(0, top);
+            window.__ddSidebarScrollRestored = true;
+        } catch (e) {}
+    })();
+</script>
 
 <div class="dd-overlay" id="ddOverlay"></div>
 
@@ -179,7 +182,27 @@
         if (burger) burger.addEventListener('click', toggle);
         if (overlay) overlay.addEventListener('click', toggle);
 
-        // Mantém o item ativo visível após o reload (ex.: Publicações no fim da lista).
+        function saveSidebarScroll() {
+            if (!sidebar) return;
+            try {
+                sessionStorage.setItem('dd-sidebar-scroll', String(sidebar.scrollTop));
+            } catch (e) {}
+        }
+
+        function restoreSidebarScroll() {
+            if (!sidebar) return false;
+            try {
+                var saved = sessionStorage.getItem('dd-sidebar-scroll');
+                if (saved === null) return false;
+                var top = parseInt(saved, 10);
+                if (isNaN(top)) return false;
+                sidebar.scrollTop = Math.max(0, top);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
         function scrollActiveIntoView() {
             if (!sidebar) return;
             var active = sidebar.querySelector('.dd-nav a.active');
@@ -194,7 +217,23 @@
                 sidebar.scrollTop -= overflowTop + 16;
             }
         }
-        requestAnimationFrame(scrollActiveIntoView);
+
+        if (sidebar) {
+            sidebar.addEventListener('scroll', saveSidebarScroll, { passive: true });
+            sidebar.querySelectorAll('.dd-nav a').forEach(function (link) {
+                link.addEventListener('click', saveSidebarScroll);
+            });
+            window.addEventListener('pagehide', saveSidebarScroll);
+        }
+
+        if (window.__ddSidebarScrollRestored || restoreSidebarScroll()) {
+            requestAnimationFrame(restoreSidebarScroll);
+        } else {
+            requestAnimationFrame(function () {
+                scrollActiveIntoView();
+                saveSidebarScroll();
+            });
+        }
     })();
 
     var admConfirmPendingForm = null;
@@ -232,26 +271,122 @@
         else if (form) { form.submit(); }
     });
 
+    var admBodyScrollLocks = 0;
+    var admBodyScrollY = 0;
+
+    function admSetBackgroundInert(on) {
+        Array.prototype.forEach.call(document.body.children, function (el) {
+            if (!el || el.tagName === 'DIALOG' || el.tagName === 'SCRIPT' || el.id === 'admToastStack' || el.id === 'admFlashToasts') {
+                return;
+            }
+            if (on) el.setAttribute('inert', '');
+            else el.removeAttribute('inert');
+        });
+    }
+
+    window.admLockBodyScroll = function () {
+        if (admBodyScrollLocks === 0) {
+            admBodyScrollY = window.scrollY || window.pageYOffset || 0;
+            document.documentElement.classList.add('dd-modal-open');
+            document.body.classList.add('dd-modal-open');
+            document.body.style.top = '-' + admBodyScrollY + 'px';
+            admSetBackgroundInert(true);
+        }
+        admBodyScrollLocks += 1;
+    };
+
+    window.admUnlockBodyScroll = function () {
+        admBodyScrollLocks = Math.max(0, admBodyScrollLocks - 1);
+        if (admBodyScrollLocks > 0) return;
+        document.documentElement.classList.remove('dd-modal-open');
+        document.body.classList.remove('dd-modal-open');
+        document.body.style.top = '';
+        admSetBackgroundInert(false);
+        window.scrollTo(0, admBodyScrollY || 0);
+    };
+
+    function admFocusOpenedDialog(d) {
+        var field = d.querySelector(
+            '.adm-form-modal-body input:not([type="hidden"]):not([disabled]),' +
+            '.adm-form-modal-body textarea:not([disabled]),' +
+            '.adm-form-modal-body .dd-select-trigger,' +
+            '.adm-confirm-foot .btn-secondary'
+        );
+        if (field && typeof field.focus === 'function') {
+            field.focus({ preventScroll: true });
+            return;
+        }
+        if (!d.hasAttribute('tabindex')) d.setAttribute('tabindex', '-1');
+        d.focus({ preventScroll: true });
+    }
     function admOpenDialog(id) {
         var d = document.getElementById(id);
-        if (d && typeof d.showModal === 'function') { d.showModal(); }
-        else if (d) { d.setAttribute('open', 'open'); }
+        if (!d) return;
+        if (d.open) return;
+        if (d.parentElement !== document.body) {
+            document.body.appendChild(d);
+        }
+        window.admLockBodyScroll();
+        if (typeof d.showModal === 'function') { d.showModal(); }
+        else { d.setAttribute('open', 'open'); }
+        admFocusOpenedDialog(d);
     }
     function admCloseDialog(id) {
         var d = document.getElementById(id);
         if (d && typeof d.close === 'function') { d.close(); }
-        else if (d) { d.removeAttribute('open'); }
+        else if (d) {
+            d.removeAttribute('open');
+            window.admUnlockBodyScroll();
+        }
         if (id === 'adm-confirm-modal') {
             admConfirmPendingForm = null;
             admConfirmPendingCallback = null;
         }
     }
     document.addEventListener('click', function (e) {
+        var opener = e.target.closest('[data-dd-modal-open]');
+        if (opener) {
+            var modalId = opener.getAttribute('data-dd-modal-open');
+            if (modalId && document.getElementById(modalId)) {
+                e.preventDefault();
+                admOpenDialog(modalId);
+                return;
+            }
+        }
         var d = e.target;
         if (d && d.tagName === 'DIALOG' && d.classList.contains('adm-dialog') && typeof d.close === 'function') {
             d.close();
         }
     });
+    document.addEventListener('close', function (e) {
+        var d = e.target;
+        if (d && d.tagName === 'DIALOG' && d.classList.contains('adm-dialog')) {
+            window.admUnlockBodyScroll();
+        }
+    }, true);
+    document.addEventListener('wheel', function (e) {
+        if (!document.body.classList.contains('dd-modal-open')) return;
+        var dialog = e.target.closest && e.target.closest('dialog.adm-dialog[open]');
+        if (!dialog) {
+            e.preventDefault();
+            return;
+        }
+        var scroller = e.target.closest('.adm-form-modal-body, .dd-select-menu');
+        if (!scroller) {
+            var body = dialog.querySelector('.adm-form-modal-body');
+            if (!body) e.preventDefault();
+        }
+    }, { passive: false });
+    function admOpenDialogsOnLoad() {
+        document.querySelectorAll('dialog.adm-dialog[data-open-on-load]').forEach(function (dialog) {
+            if (dialog.id) admOpenDialog(dialog.id);
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', admOpenDialogsOnLoad);
+    } else {
+        admOpenDialogsOnLoad();
+    }
 
     (function () {
         var stack = document.getElementById('admToastStack');

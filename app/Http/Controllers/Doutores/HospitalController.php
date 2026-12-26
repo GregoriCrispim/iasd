@@ -8,24 +8,21 @@ use App\Models\Doutores\Polo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 
 class HospitalController extends DoutoresController
 {
-    public function index(): View
+    public function index(): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.hospitais.index', [
-            'hospitais' => Hospital::query()->with('polo')->orderBy('nome')->get(),
-        ]);
+        return redirect()->to($this->configuracoesUrl('hospitais'));
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.hospitais.form', $this->formData(new Hospital(['uf' => 'DF', 'status' => 'ativo'])));
+        return $this->redirectOpeningModal('doutores.configuracoes', 'hospital-create-modal', ['aba' => 'hospitais']);
     }
 
     public function store(Request $request): RedirectResponse
@@ -36,14 +33,14 @@ class HospitalController extends DoutoresController
 
         $this->log('hospital.criado', 'hospital', "Hospital {$hospital->nome} criado.", null, "hospital:{$hospital->id}");
 
-        return redirect()->route('doutores.hospitais.index')->with('success', 'Hospital criado.');
+        return redirect()->to($this->configuracoesUrl('hospitais'))->with('success', 'Hospital criado.');
     }
 
-    public function edit(Hospital $hospital): View
+    public function edit(Hospital $hospital): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.hospitais.form', $this->formData($hospital));
+        return $this->redirectOpeningModal('doutores.configuracoes', 'hospital-edit-modal-'.$hospital->id, ['aba' => 'hospitais']);
     }
 
     public function update(Request $request, Hospital $hospital): RedirectResponse
@@ -60,7 +57,7 @@ class HospitalController extends DoutoresController
 
         $this->log('hospital.atualizado', 'hospital', "Hospital {$hospital->nome} atualizado.", null, "hospital:{$hospital->id}");
 
-        return redirect()->route('doutores.hospitais.index')->with('success', 'Hospital atualizado.');
+        return redirect()->to($this->configuracoesUrl('hospitais'))->with('success', 'Hospital atualizado.');
     }
 
     public function destroy(Hospital $hospital): RedirectResponse
@@ -72,18 +69,20 @@ class HospitalController extends DoutoresController
 
         $this->log('hospital.removido', 'hospital', "Hospital {$nome} removido.", null, null, 'warning');
 
-        return redirect()->route('doutores.hospitais.index')->with('success', 'Hospital removido.');
+        return redirect()->to($this->configuracoesUrl('hospitais'))->with('success', 'Hospital removido.');
     }
 
     /**
+     * @param  array<string, mixed>  $extra
      * @return array<string, mixed>
      */
-    protected function formData(Hospital $hospital): array
+    public function indexData(array $extra = []): array
     {
-        return [
-            'hospital' => $hospital,
+        return array_merge([
+            'hospitais' => Hospital::query()->with('polo')->orderBy('nome')->get(),
             'polos' => Polo::query()->orderBy('nome')->get(['id', 'nome']),
-        ];
+            'hospital' => new Hospital(['uf' => 'DF', 'status' => 'ativo']),
+        ], $extra);
     }
 
     /**

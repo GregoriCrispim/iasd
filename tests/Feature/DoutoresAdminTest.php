@@ -108,34 +108,63 @@ class DoutoresAdminTest extends TestCase
             route('doutores.dashboard'),
             route('doutores.voluntarios.index'),
             route('doutores.voluntarios.show', $profile),
-            route('doutores.plantoes.index'),
-            route('doutores.plantoes.create'),
+            route('doutores.voluntarios.index', ['aba' => 'plantoes']),
             route('doutores.plantoes.show', $plantao),
-            route('doutores.plantoes.edit', $plantao),
             route('doutores.plantoes.equipes', $plantao),
             route('doutores.avisos.index'),
-            route('doutores.avisos.create'),
             route('doutores.estudos.index'),
             route('doutores.estudos.show', $estudo),
             route('doutores.anexos.index'),
-            route('doutores.relatorios.index'),
+            route('doutores.dashboard', ['aba' => 'relatorios']),
             route('doutores.polos.index'),
-            route('doutores.polos.create'),
-            route('doutores.polos.edit', $polo),
-            route('doutores.hospitais.index'),
-            route('doutores.hospitais.create'),
-            route('doutores.hospitais.edit', $hospA),
-            route('doutores.dominios.index'),
-            route('doutores.publicacoes.index'),
-            route('doutores.publicacoes.create'),
+            route('doutores.configuracoes'),
+            route('doutores.configuracoes', ['aba' => 'hospitais']),
+            route('doutores.configuracoes', ['aba' => 'usuarios']),
+            route('doutores.configuracoes', ['aba' => 'logs']),
             route('doutores.portal.edit'),
-            route('doutores.logs.index'),
-            route('doutores.usuarios.index'),
+            route('doutores.portal.edit', ['aba' => 'publicacoes']),
         ];
 
         foreach ($routes as $url) {
             $this->get($url)->assertOk();
         }
+
+        $this->get(route('doutores.dashboard'))
+            ->assertOk()
+            ->assertSee('Dashboard')
+            ->assertSee('Indicadores dos últimos 12 meses.');
+        $this->get(route('doutores.relatorios.index'))->assertRedirect(route('doutores.dashboard', ['aba' => 'relatorios']));
+
+        $this->get(route('doutores.configuracoes'))
+            ->assertOk()
+            ->assertSee('Configurações')
+            ->assertSee('Adicionar item');
+        $this->get(route('doutores.dominios.index'))->assertRedirect(route('doutores.configuracoes'));
+        $this->get(route('doutores.hospitais.index'))->assertRedirect(route('doutores.configuracoes', ['aba' => 'hospitais']));
+        $this->get(route('doutores.usuarios.index'))->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
+        $this->get(route('doutores.logs.index'))->assertRedirect(route('doutores.configuracoes', ['aba' => 'logs']));
+
+        $this->get(route('doutores.hospitais.create'))->assertRedirect(route('doutores.configuracoes', ['aba' => 'hospitais']));
+        $this->get(route('doutores.hospitais.edit', $hospA))->assertRedirect(route('doutores.configuracoes', ['aba' => 'hospitais']));
+        $this->get(route('doutores.plantoes.index'))->assertRedirect(route('doutores.voluntarios.index', ['aba' => 'plantoes']));
+        $this->get(route('doutores.plantoes.create'))->assertRedirect(route('doutores.voluntarios.index', ['aba' => 'plantoes']));
+        $this->get(route('doutores.plantoes.edit', $plantao))->assertRedirect(route('doutores.voluntarios.index', ['aba' => 'plantoes']));
+        $this->get(route('doutores.avisos.create'))->assertRedirect(route('doutores.avisos.index'));
+        $this->get(route('doutores.polos.create'))->assertRedirect(route('doutores.polos.index'));
+        $this->get(route('doutores.polos.edit', $polo))->assertRedirect(route('doutores.polos.index'));
+        $this->get(route('doutores.publicacoes.index'))->assertRedirect(route('doutores.portal.edit', ['aba' => 'publicacoes']));
+        $this->get(route('doutores.publicacoes.create'))->assertRedirect(route('doutores.portal.edit', ['aba' => 'publicacoes']));
+
+        $this->get(route('doutores.configuracoes', ['aba' => 'hospitais']))
+            ->assertSee('hospital-create-modal', false)
+            ->assertSee('hospital-edit-modal-'.$hospA->id, false)
+            ->assertSee('Novo hospital')
+            ->assertSee('Editar hospital');
+        $this->get(route('doutores.voluntarios.index', ['aba' => 'plantoes']))
+            ->assertSee('plantao-create-modal', false)
+            ->assertSee('plantao-edit-modal-'.$plantao->id, false);
+        $this->get(route('doutores.avisos.index'))->assertSee('aviso-create-modal', false);
+        $this->get(route('doutores.configuracoes', ['aba' => 'usuarios']))->assertSee('usuario-create-modal', false);
 
         $this->get(route('doutores.relatorios.export', ['tipo' => 'plantoes']))->assertOk();
         $this->get(route('doutores.relatorios.export', ['tipo' => 'voluntarios']))->assertOk();
@@ -159,7 +188,7 @@ class DoutoresAdminTest extends TestCase
 
         $this->post(route('doutores.hospitais.store'), [
             'nome' => 'Hospital X', 'polo_id' => $polo->id, 'uf' => 'df', 'status' => 'ativo',
-        ])->assertRedirect(route('doutores.hospitais.index'));
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'hospitais']));
         $hospital = Hospital::where('nome', 'Hospital X')->firstOrFail();
 
         $plantao = Plantao::create($this->plantaoPayload('Hospital X'));
@@ -180,7 +209,7 @@ class DoutoresAdminTest extends TestCase
         $this->post(route('doutores.dominios.store'), ['categoria' => 'funcao', 'descricao' => 'Música'])->assertSessionHas('error');
         $this->put(route('doutores.dominios.update', $dom), ['descricao' => 'Louvor'])->assertRedirect();
         $this->assertFalse($dom->fresh()->ativo);
-        $this->get(route('doutores.dominios.index', ['categoria' => 'funcao']))->assertOk()->assertSee('Louvor');
+        $this->get(route('doutores.configuracoes', ['categoria' => 'funcao']))->assertOk()->assertSee('Louvor');
         $this->delete(route('doutores.dominios.destroy', $dom))->assertRedirect();
 
         // portal
@@ -198,7 +227,8 @@ class DoutoresAdminTest extends TestCase
         Storage::disk('doutores')->assertExists($pub->imagens[0]);
 
         $coment = $pub->comentarios()->create(['nome' => 'Ana', 'mensagem' => 'Amei', 'status' => 'pendente']);
-        $this->get(route('doutores.publicacoes.edit', $pub))->assertOk()->assertSee('Amei');
+        $this->get(route('doutores.publicacoes.edit', $pub))->assertRedirect(route('doutores.portal.edit', ['aba' => 'publicacoes']));
+        $this->get(route('doutores.portal.edit', ['aba' => 'publicacoes']))->assertOk()->assertSee('Amei')->assertSee('publicacao-edit-modal-'.$pub->id, false)->assertSee('Ver página pública');
         $this->put(route('doutores.publicacoes.comentarios.moderar', $coment), ['status' => 'aprovado'])->assertRedirect();
         $this->assertSame('aprovado', $coment->fresh()->status);
         $this->put(route('doutores.publicacoes.update', $pub), [
@@ -207,7 +237,7 @@ class DoutoresAdminTest extends TestCase
         $this->assertNull($pub->fresh()->imagens);
         $this->delete(route('doutores.publicacoes.destroy', $pub))->assertRedirect();
 
-        $this->get(route('doutores.logs.index', ['q' => 'polo']))->assertOk();
+        $this->get(route('doutores.configuracoes', ['aba' => 'logs', 'q' => 'polo']))->assertOk();
         $this->assertDatabaseHas('doutores_logs', ['acao' => 'polo.criado']);
     }
 
@@ -404,7 +434,7 @@ class DoutoresAdminTest extends TestCase
 
         $this->asDoutores($coord, 'coordenador');
 
-        $this->get(route('doutores.plantoes.index'))->assertOk()->assertSee('HRAN')->assertDontSee('HRT');
+        $this->get(route('doutores.voluntarios.index', ['aba' => 'plantoes']))->assertOk()->assertSee('HRAN')->assertDontSee('HRT');
         $this->get(route('doutores.plantoes.show', $plantaoA))->assertOk();
         $this->get(route('doutores.plantoes.show', $plantaoB))->assertForbidden();
         $this->get(route('doutores.estudos.show', $estudoB))->assertForbidden();
@@ -423,6 +453,7 @@ class DoutoresAdminTest extends TestCase
 
         // áreas de administrador são bloqueadas
         $this->get(route('doutores.polos.index'))->assertForbidden();
+        $this->get(route('doutores.configuracoes'))->assertForbidden();
         $this->get(route('doutores.logs.index'))->assertForbidden();
 
         // voluntário de outro polo
@@ -471,7 +502,7 @@ class DoutoresAdminTest extends TestCase
         $this->post(route('doutores.usuarios.store'), [
             'name' => 'Coord Só', 'email' => 'coordso@ex.com', 'password' => 'senha1234',
             'doutores_roles' => ['doutores_coordenador'], 'polo_ids' => [$poloA->id],
-        ])->assertRedirect(route('doutores.usuarios.index'));
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
 
         $u = User::where('email', 'coordso@ex.com')->firstOrFail();
         $this->assertSame(['doutores_coordenador'], $u->roles->pluck('name')->all());
@@ -493,12 +524,12 @@ class DoutoresAdminTest extends TestCase
         $this->put(route('doutores.usuarios.update', $u), [
             'name' => 'Coord Só', 'email' => 'coordso@ex.com', 'status' => 'ativo',
             'doutores_roles' => ['doutores_voluntario'], 'polo_ids' => [$poloA->id],
-        ])->assertRedirect(route('doutores.usuarios.index'));
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
         $u = $u->fresh();
         $this->assertSame(['doutores_voluntario'], $u->roles->pluck('name')->all());
         $this->assertSame(0, $u->doutoresPolos()->count());
 
-        $this->get(route('doutores.usuarios.index', ['editar' => $u->id]))->assertOk()->assertSee('Editar usuário');
+        $this->get(route('doutores.configuracoes', ['aba' => 'usuarios']))->assertOk()->assertSee('usuario-edit-modal-'.$u->id, false)->assertSee('Editar usuário');
 
         // contas só do CMS/site (sem papel Doutores) não são gerenciáveis aqui
         $cms = $this->makeUser('cms@ex.com', ['super_admin'], null);
@@ -511,13 +542,13 @@ class DoutoresAdminTest extends TestCase
         $this->post(route('doutores.usuarios.store'), [
             'name' => 'CMS Híbrido', 'email' => 'cms@ex.com', 'password' => 'senha1234',
             'doutores_roles' => ['doutores_coordenador'],
-        ])->assertRedirect(route('doutores.usuarios.index'));
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
         $cms = $cms->fresh('roles');
         $this->assertEqualsCanonicalizing(['super_admin', 'doutores_coordenador'], $cms->roles->pluck('name')->all());
         $this->assertSame('ativo', $cms->doutoresProfile->status);
 
         // remover acesso Doutores preserva a conta do site
-        $this->delete(route('doutores.usuarios.destroy', $cms))->assertRedirect(route('doutores.usuarios.index'));
+        $this->delete(route('doutores.usuarios.destroy', $cms))->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
         $cms = $cms->fresh('roles');
         $this->assertSame(['super_admin'], $cms->roles->pluck('name')->all());
         $this->assertNull($cms->doutoresProfile);
@@ -528,11 +559,12 @@ class DoutoresAdminTest extends TestCase
         ])->assertSessionHasErrors('doutores_roles');
         $this->delete(route('doutores.usuarios.destroy', $admin))->assertSessionHas('error');
 
-        $this->delete(route('doutores.usuarios.destroy', $u))->assertRedirect(route('doutores.usuarios.index'));
+        $this->delete(route('doutores.usuarios.destroy', $u))->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
         $this->assertDatabaseMissing('users', ['id' => $u->id]);
 
         // coordenador não acessa usuários
         $coord = $this->makeUser('coord9@ex.com', ['doutores_coordenador']);
+        $this->asDoutores($coord, 'coordenador')->get(route('doutores.configuracoes', ['aba' => 'usuarios']))->assertForbidden();
         $this->asDoutores($coord, 'coordenador')->get(route('doutores.usuarios.index'))->assertForbidden();
     }
 
@@ -570,6 +602,7 @@ class DoutoresAdminTest extends TestCase
 
         $this->get(route('doutores.home'))->assertRedirect(route('doutores.login'));
         $this->get(route('doutores.area.inicio'))->assertRedirect(route('doutores.login'));
+        $this->get(route('doutores.configuracoes'))->assertRedirect(route('doutores.login'));
         $this->get(route('doutores.usuarios.index'))->assertRedirect(route('doutores.login'));
         $this->get(route('doutores.login'))->assertOk()->assertSee('Doutores de Esperança');
     }

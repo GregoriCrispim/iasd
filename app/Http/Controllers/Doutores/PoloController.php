@@ -17,16 +17,14 @@ class PoloController extends DoutoresController
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.polos.index', [
-            'polos' => Polo::query()->withCount(['hospitais', 'coordenadores'])->orderBy('nome')->get(),
-        ]);
+        return view('doutores.polos.index', $this->indexData());
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.polos.form', $this->formData(new Polo(['estado' => 'DF', 'status' => 'ativo'])));
+        return $this->redirectOpeningModal('doutores.polos.index', 'polo-create-modal');
     }
 
     public function store(Request $request): RedirectResponse
@@ -45,11 +43,11 @@ class PoloController extends DoutoresController
         return redirect()->route('doutores.polos.index')->with('success', 'Polo criado.');
     }
 
-    public function edit(Polo $polo): View
+    public function edit(Polo $polo): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
-        return view('doutores.polos.form', $this->formData($polo));
+        return $this->redirectOpeningModal('doutores.polos.index', 'polo-edit-modal-'.$polo->id);
     }
 
     public function update(Request $request, Polo $polo): RedirectResponse
@@ -82,6 +80,19 @@ class PoloController extends DoutoresController
         $this->log('polo.removido', 'polo', "Polo {$nome} removido.", null, null, 'warning');
 
         return redirect()->route('doutores.polos.index')->with('success', 'Polo removido.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    protected function indexData(array $extra = []): array
+    {
+        $polo = $extra['polo'] ?? new Polo(['estado' => 'DF', 'status' => 'ativo']);
+
+        return array_merge([
+            'polos' => Polo::query()->with('coordenadores')->withCount(['hospitais', 'coordenadores'])->orderBy('nome')->get(),
+        ], $this->formData($polo), $extra);
     }
 
     /**

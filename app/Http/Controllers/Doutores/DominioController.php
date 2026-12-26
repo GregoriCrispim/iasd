@@ -6,25 +6,32 @@ use App\Models\Doutores\Dominio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 
 class DominioController extends DoutoresController
 {
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
         $this->abortUnlessAdmin();
 
+        return redirect()->to($this->configuracoesUrl('dominios', $request->query()));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function indexData(Request $request): array
+    {
         $categoria = $request->string('categoria')->toString();
         if (! array_key_exists($categoria, Dominio::CATEGORIAS)) {
             $categoria = array_key_first(Dominio::CATEGORIAS);
         }
 
-        return view('doutores.dominios.index', [
+        return [
             'categoria' => $categoria,
             'categorias' => Dominio::CATEGORIAS,
             'itens' => Dominio::query()->where('categoria', $categoria)->orderBy('descricao')->get(),
             'contagens' => Dominio::query()->selectRaw('categoria, count(*) as total')->groupBy('categoria')->pluck('total', 'categoria'),
-        ]);
+        ];
     }
 
     public function store(Request $request): RedirectResponse
@@ -46,7 +53,7 @@ class DominioController extends DoutoresController
 
         $this->log('dominio.criado', 'dominio', "Item '{$item->descricao}' adicionado em {$item->categoria}.");
 
-        return redirect()->route('doutores.dominios.index', ['categoria' => $data['categoria']])->with('success', 'Item adicionado.');
+        return redirect()->to($this->configuracoesUrl('dominios', ['categoria' => $data['categoria']]))->with('success', 'Item adicionado.');
     }
 
     public function update(Request $request, Dominio $dominio): RedirectResponse
@@ -77,7 +84,7 @@ class DominioController extends DoutoresController
 
         $this->log('dominio.atualizado', 'dominio', "Item #{$dominio->id} atualizado.");
 
-        return redirect()->route('doutores.dominios.index', ['categoria' => $dominio->categoria])->with('success', 'Item atualizado.');
+        return redirect()->to($this->configuracoesUrl('dominios', ['categoria' => $dominio->categoria]))->with('success', 'Item atualizado.');
     }
 
     public function destroy(Dominio $dominio): RedirectResponse
@@ -90,6 +97,6 @@ class DominioController extends DoutoresController
 
         $this->log('dominio.removido', 'dominio', "Item '{$descricao}' removido de {$categoria}.", null, null, 'warning');
 
-        return redirect()->route('doutores.dominios.index', ['categoria' => $categoria])->with('success', 'Item removido.');
+        return redirect()->to($this->configuracoesUrl('dominios', ['categoria' => $categoria]))->with('success', 'Item removido.');
     }
 }
