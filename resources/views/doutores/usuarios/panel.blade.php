@@ -2,6 +2,7 @@
     $ddOpenModal = (string) session('ddOpenModal', '');
     $openCreate = $ddOpenModal === 'usuario-create-modal' || ($errors->any() && old('_form') === 'create');
     $editErrorId = ($errors->any() && old('_form') === 'edit') ? (int) old('_id') : 0;
+    $authUser = $authUser ?? auth('doutores')->user();
     if (($openCreate || $editErrorId) && $errors->any()) {
         view()->share('hideGlobalErrors', true);
     }
@@ -21,7 +22,8 @@
             <tbody>
                 @forelse ($usuarios as $u)
                     @php
-                        $somenteDoutores = $u->roles->every(fn ($r) => str_starts_with($r->name, 'doutores_'));
+                        $podeEditar = $authUser?->canManageDoutoresUser($u) ?? false;
+                        $podeRemover = $podeEditar && $u->id !== $autoId && ! $u->isDoutoresAdmin();
                     @endphp
                     <tr>
                         <td><strong>{{ $u->name }}</strong></td>
@@ -34,10 +36,10 @@
                         <td class="muted-sm">{{ $u->doutoresPolos->pluck('nome')->implode(', ') ?: '—' }}</td>
                         <td>@include('doutores.partials.badge', ['status' => $u->doutoresProfile?->status ?? 'pendente'])</td>
                         <td class="col-actions">
-                            @if ($somenteDoutores)
+                            @if ($podeEditar)
                                 <div class="row-actions">
-                                    <button type="button" class="btn btn-secondary btn-sm" title="Editar" data-dd-modal-open="usuario-edit-modal-{{ $u->id }}"><i class="bi bi-pencil"></i></button>
-                                    @if ($u->id !== $autoId)
+                                    <button type="button" class="btn btn-secondary btn-sm" title="{{ $u->id === $autoId ? 'Editar minha conta' : 'Editar' }}" data-dd-modal-open="usuario-edit-modal-{{ $u->id }}"><i class="bi bi-pencil"></i></button>
+                                    @if ($podeRemover)
                                         <form method="POST" action="{{ route('doutores.usuarios.destroy', $u) }}"
                                               onsubmit="return admConfirm({{ json_encode('Remover o usuário '.$u->name.'?') }}, this, { title: 'Remover usuário' });">
                                             @csrf @method('DELETE')
@@ -46,7 +48,7 @@
                                     @endif
                                 </div>
                             @else
-                                <span class="muted-sm">Conta compartilhada</span>
+                                <span class="muted-sm">—</span>
                             @endif
                         </td>
                     </tr>
@@ -59,7 +61,7 @@
     <div class="adm-pagination">{{ $usuarios->links() }}</div>
 </div>
 
-<dialog id="usuario-create-modal" class="adm-dialog adm-dialog--form adm-dialog--wide" aria-labelledby="usuario-create-title" @if ($openCreate) data-open-on-load @endif>
+<dialog id="usuario-create-modal" class="adm-dialog adm-dialog--form adm-dialog--wide adm-dialog--user" aria-labelledby="usuario-create-title" @if ($openCreate) data-open-on-load @endif>
     <form method="POST" action="{{ route('doutores.usuarios.store') }}">
         @csrf
         <input type="hidden" name="_form" value="create">
@@ -83,12 +85,14 @@
 
 @foreach ($usuarios as $u)
     @php
-        $somenteDoutores = $u->roles->every(fn ($r) => str_starts_with($r->name, 'doutores_'));
+        $podeEditar = $authUser?->canManageDoutoresUser($u) ?? false;
         $editModalId = 'usuario-edit-modal-'.$u->id;
-        $openEdit = $ddOpenModal === $editModalId || $editErrorId === (int) $u->id;
+        $openEdit = $podeEditar && ($ddOpenModal === $editModalId || $editErrorId === (int) $u->id);
+        $editandoProprio = $u->id === $autoId;
+        $contaCompartilhada = ! $u->roles->every(fn ($r) => str_starts_with($r->name, 'doutores_'));
     @endphp
-    @if ($somenteDoutores)
-        <dialog id="{{ $editModalId }}" class="adm-dialog adm-dialog--form adm-dialog--wide" aria-labelledby="usuario-edit-title-{{ $u->id }}" @if ($openEdit) data-open-on-load @endif>
+    @if ($podeEditar)
+        <dialog id="{{ $editModalId }}" class="adm-dialog adm-dialog--form adm-dialog--wide adm-dialog--user" aria-labelledby="usuario-edit-title-{{ $u->id }}" @if ($openEdit) data-open-on-load @endif>
             <form method="POST" action="{{ route('doutores.usuarios.update', $u) }}">
                 @csrf
                 @method('PUT')
@@ -96,14 +100,27 @@
                 <input type="hidden" name="_id" value="{{ $u->id }}">
                 <div class="adm-form-modal-head">
                     <div>
-                        <h3 id="usuario-edit-title-{{ $u->id }}">Editar usuário</h3>
-                        <p>Atualize os papéis e a situação de {{ $u->name }}.</p>
+                        <h3 id="usuario-edit-title-{{ $u->id }}">{{ $editandoProprio ? 'Minha conta' : 'Editar usuário' }}</h3>
+                        <p>
+                            @if ($editandoProprio)
+                                Atualize seu nome, e-mail e senha.
+                            @else
+                                Atualize os dados, papéis e a situação de {{ $u->name }}.
+                            @endif
+                        </p>
                     </div>
                     <button type="button" class="adm-form-modal-close" onclick="admCloseDialog('{{ $editModalId }}')" aria-label="Fechar"><i class="bi bi-x-lg"></i></button>
                 </div>
                 <div class="adm-form-modal-body">
                     @if ($openEdit && $errors->any() && old('_form') === 'edit') @include('doutores.partials.modal-errors') @endif
-                    @include('doutores.usuarios._fields', ['idPrefix' => 'ue'.$u->id, 'editing' => true, 'userModel' => $u, 'useOld' => $editErrorId === (int) $u->id])
+                    @include('doutores.usuarios._fields', [
+                        'idPrefix' => 'ue'.$u->id,
+                        'editing' => true,
+                        'userModel' => $u,
+                        'useOld' => $editErrorId === (int) $u->id,
+                        'lockAdminRole' => $editandoProprio,
+                        'contaCompartilhada' => $contaCompartilhada,
+                    ])
                 </div>
                 <div class="adm-form-modal-foot">
                     <button type="button" class="btn btn-secondary" onclick="admCloseDialog('{{ $editModalId }}')">Cancelar</button>
@@ -125,7 +142,9 @@
         }
         bindPolos('uc');
         @foreach ($usuarios as $u)
+            @if ($authUser?->canManageDoutoresUser($u))
             bindPolos('ue{{ $u->id }}');
+            @endif
         @endforeach
     })();
 </script>

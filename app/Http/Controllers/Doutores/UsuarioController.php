@@ -56,6 +56,7 @@ class UsuarioController extends DoutoresController
             'roleLabels' => self::ROLE_LABELS,
             'polos' => Polo::query()->orderBy('nome')->get(['id', 'nome']),
             'autoId' => $this->user()->id,
+            'authUser' => $this->user(),
         ];
     }
 
@@ -143,6 +144,7 @@ class UsuarioController extends DoutoresController
     {
         $this->abortUnlessAdmin();
         $this->assertHasDoutoresAccess($usuario);
+        $this->abortUnlessCanManage($usuario);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -160,6 +162,7 @@ class UsuarioController extends DoutoresController
 
         $roles = array_values(array_unique($data['doutores_roles']));
         $self = $usuario->id === $this->user()->id;
+        $novaSenha = $data['password'] ?? null;
 
         if ($self && (! in_array(DoutoresAuth::ROLE_ADMIN, $roles, true) || $data['status'] !== Profile::STATUS_ATIVO)) {
             return back()->withInput()->withErrors([
@@ -167,14 +170,18 @@ class UsuarioController extends DoutoresController
             ]);
         }
 
-        DB::transaction(function () use ($usuario, $data, $roles) {
+        if (! empty($novaSenha) && ! $this->user()->canChangeDoutoresPassword($usuario)) {
+            abort(403, 'Você não pode alterar a senha de outro administrador.');
+        }
+
+        DB::transaction(function () use ($usuario, $data, $roles, $novaSenha) {
             foreach ($roles as $r) {
                 Role::query()->firstOrCreate(['name' => $r, 'guard_name' => 'web']);
             }
 
             $payload = ['name' => $data['name'], 'email' => $data['email']];
-            if (! empty($data['password'])) {
-                $payload['password'] = $data['password'];
+            if (! empty($novaSenha)) {
+                $payload['password'] = $novaSenha;
             }
             $usuario->update($payload);
             $usuario->syncDoutoresRoles($roles);
@@ -183,7 +190,11 @@ class UsuarioController extends DoutoresController
             Profile::query()->updateOrCreate(['user_id' => $usuario->id], ['status' => $data['status']]);
         });
 
-        $this->log('usuario.atualizado', 'usuario', 'Usuário atualizado. Papéis: '.implode(', ', $roles).'.', $usuario->email);
+        $descricao = 'Usuário atualizado. Papéis: '.implode(', ', $roles).'.';
+        if (! empty($novaSenha)) {
+            $descricao .= ' Senha alterada.';
+        }
+        $this->log('usuario.atualizado', 'usuario', $descricao, $usuario->email);
 
         return redirect()->to($this->configuracoesUrl('usuarios'))->with('success', 'Usuário atualizado.');
     }
@@ -195,6 +206,10 @@ class UsuarioController extends DoutoresController
 
         if ($usuario->id === $this->user()->id) {
             return back()->with('error', 'Você não pode remover a própria conta.');
+        }
+
+        if ($usuario->isDoutoresAdmin()) {
+            return back()->with('error', 'Você não pode remover outro administrador.');
         }
 
         $email = $usuario->email;
@@ -236,6 +251,13 @@ class UsuarioController extends DoutoresController
         $usuario->loadMissing('roles');
 
         abort_unless(DoutoresAuth::canAccessDoutoresLogin($usuario), 404);
+    }
+
+    protected function abortUnlessCanManage(User $usuario): void
+    {
+        $usuario->loadMissing('roles');
+
+        abort_unless($this->user()->canManageDoutoresUser($usuario), 403, 'Você não pode editar outro administrador.');
     }
 
     /**

@@ -280,6 +280,34 @@ class User extends Authenticatable
         return DoutoresAuth::canActAsAdmin($this);
     }
 
+    public function isDoutoresAdmin(): bool
+    {
+        $this->loadMissing('roles');
+
+        return $this->hasAnyRoleName([DoutoresAuth::ROLE_ADMIN]);
+    }
+
+    /**
+     * No módulo Doutores, o administrador edita a própria conta e as de usuários abaixo dele.
+     * Outros administradores ficam fora do alcance.
+     */
+    public function canManageDoutoresUser(User $target): bool
+    {
+        if ((int) $this->id === (int) $target->id) {
+            return true;
+        }
+
+        return ! $target->isDoutoresAdmin();
+    }
+
+    /**
+     * Senha: a própria, ou a de usuários que não são administradores do módulo.
+     */
+    public function canChangeDoutoresPassword(User $target): bool
+    {
+        return $this->canManageDoutoresUser($target);
+    }
+
     public function adminHomeRouteName(): string
     {
         return $this->shouldSeeAdminDashboard()

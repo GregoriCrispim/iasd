@@ -19,6 +19,7 @@ use App\Support\DoutoresAuth;
 use App\Support\DoutoresPoloScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -529,7 +530,12 @@ class DoutoresAdminTest extends TestCase
         $this->assertSame(['doutores_voluntario'], $u->roles->pluck('name')->all());
         $this->assertSame(0, $u->doutoresPolos()->count());
 
-        $this->get(route('doutores.configuracoes', ['aba' => 'usuarios']))->assertOk()->assertSee('usuario-edit-modal-'.$u->id, false)->assertSee('Editar usuário');
+        $this->get(route('doutores.configuracoes', ['aba' => 'usuarios']))
+            ->assertOk()
+            ->assertSee('usuario-edit-modal-'.$u->id, false)
+            ->assertSee('usuario-edit-modal-'.$admin->id, false)
+            ->assertSee('Editar usuário')
+            ->assertSee('Minha conta');
 
         // contas só do CMS/site (sem papel Doutores) não são gerenciáveis aqui
         $cms = $this->makeUser('cms@ex.com', ['super_admin'], null);
@@ -566,6 +572,111 @@ class DoutoresAdminTest extends TestCase
         $coord = $this->makeUser('coord9@ex.com', ['doutores_coordenador']);
         $this->asDoutores($coord, 'coordenador')->get(route('doutores.configuracoes', ['aba' => 'usuarios']))->assertForbidden();
         $this->asDoutores($coord, 'coordenador')->get(route('doutores.usuarios.index'))->assertForbidden();
+    }
+
+    public function test_admin_can_change_own_password_and_non_admin_passwords_but_not_other_admins(): void
+    {
+        $admin = $this->adminUser();
+        $outroAdmin = $this->makeUser('outro-admin@ex.com', ['doutores_admin']);
+        $hibridoAdmin = $this->makeUser('hibrido-admin@ex.com', ['super_admin', 'doutores_admin']);
+        $coord = $this->makeUser('coord-senha@ex.com', ['doutores_coordenador']);
+        $vol = $this->makeUser('vol-senha@ex.com', ['doutores_voluntario']);
+
+        $this->asDoutores($admin, 'administrador');
+
+        $lista = $this->get(route('doutores.configuracoes', ['aba' => 'usuarios']))->assertOk();
+        $lista->assertSee('usuario-edit-modal-'.$admin->id, false);
+        $lista->assertSee('usuario-edit-modal-'.$coord->id, false);
+        $lista->assertSee('usuario-edit-modal-'.$vol->id, false);
+        $lista->assertDontSee('usuario-edit-modal-'.$outroAdmin->id, false);
+        $lista->assertDontSee('usuario-edit-modal-'.$hibridoAdmin->id, false);
+        $lista->assertSee('data-dd-modal-open="usuario-edit-modal-'.$admin->id.'"', false);
+        $lista->assertDontSee('data-dd-modal-open="usuario-edit-modal-'.$outroAdmin->id.'"', false);
+        $lista->assertDontSee('data-dd-modal-open="usuario-edit-modal-'.$hibridoAdmin->id.'"', false);
+
+        $this->put(route('doutores.usuarios.update', $admin), [
+            'name' => 'Admin Atualizado',
+            'email' => 'admin@ex.com',
+            'password' => 'novaSenha99',
+            'status' => 'ativo',
+            'doutores_roles' => ['doutores_admin'],
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
+        $admin = $admin->fresh();
+        $this->assertSame('Admin Atualizado', $admin->name);
+        $this->assertTrue(Hash::check('novaSenha99', $admin->password));
+
+        $this->put(route('doutores.usuarios.update', $vol), [
+            'name' => 'Voluntário Editado',
+            'email' => 'vol-senha@ex.com',
+            'password' => 'senhaVol88',
+            'status' => 'ativo',
+            'doutores_roles' => ['doutores_voluntario'],
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
+        $vol = $vol->fresh();
+        $this->assertSame('Voluntário Editado', $vol->name);
+        $this->assertTrue(Hash::check('senhaVol88', $vol->password));
+
+        $this->put(route('doutores.usuarios.update', $coord), [
+            'name' => 'Coord Editado',
+            'email' => 'coord-senha@ex.com',
+            'password' => 'senhaCoord77',
+            'status' => 'ativo',
+            'doutores_roles' => ['doutores_coordenador'],
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
+        $this->assertTrue(Hash::check('senhaCoord77', $coord->fresh()->password));
+
+        $senhaOutro = $outroAdmin->password;
+        $this->put(route('doutores.usuarios.update', $outroAdmin), [
+            'name' => 'Hack',
+            'email' => 'outro-admin@ex.com',
+            'password' => 'senhaHack11',
+            'status' => 'ativo',
+            'doutores_roles' => ['doutores_admin'],
+        ])->assertForbidden();
+        $outroAdmin = $outroAdmin->fresh();
+        $this->assertSame('User outro-admin@ex.com', $outroAdmin->name);
+        $this->assertSame($senhaOutro, $outroAdmin->password);
+
+        $senhaHibrido = $hibridoAdmin->password;
+        $this->put(route('doutores.usuarios.update', $hibridoAdmin), [
+            'name' => 'Hack Híbrido',
+            'email' => 'hibrido-admin@ex.com',
+            'password' => 'senhaHack22',
+            'status' => 'ativo',
+            'doutores_roles' => ['doutores_admin'],
+        ])->assertForbidden();
+        $this->assertSame($senhaHibrido, $hibridoAdmin->fresh()->password);
+
+        $this->delete(route('doutores.usuarios.destroy', $outroAdmin))->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $outroAdmin->id]);
+        $this->assertTrue($outroAdmin->fresh()->hasAnyRoleName(['doutores_admin']));
+    }
+
+    public function test_hybrid_admin_can_edit_own_account_in_modal(): void
+    {
+        $hibrido = $this->makeUser('hibrido-self@ex.com', ['super_admin', 'doutores_admin']);
+        $outroAdmin = $this->makeUser('par-admin@ex.com', ['doutores_admin']);
+
+        $this->asDoutores($hibrido, 'administrador');
+
+        $this->get(route('doutores.configuracoes', ['aba' => 'usuarios']))
+            ->assertOk()
+            ->assertSee('usuario-edit-modal-'.$hibrido->id, false)
+            ->assertSee('Minha conta')
+            ->assertDontSee('usuario-edit-modal-'.$outroAdmin->id, false);
+
+        $this->put(route('doutores.usuarios.update', $hibrido), [
+            'name' => 'Híbrido Self',
+            'email' => 'hibrido-self@ex.com',
+            'password' => 'senhaSelf66',
+            'status' => 'ativo',
+            'doutores_roles' => ['doutores_admin'],
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'usuarios']));
+
+        $hibrido = $hibrido->fresh('roles');
+        $this->assertSame('Híbrido Self', $hibrido->name);
+        $this->assertTrue(Hash::check('senhaSelf66', $hibrido->password));
+        $this->assertEqualsCanonicalizing(['super_admin', 'doutores_admin'], $hibrido->roles->pluck('name')->all());
     }
 
     public function test_public_publicacoes_and_comments(): void
