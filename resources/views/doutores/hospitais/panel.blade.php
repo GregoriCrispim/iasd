@@ -9,14 +9,46 @@
 
 <div class="card">
     <div class="table-wrap">
-        <table class="adm-table">
-            <thead><tr><th>Hospital</th><th>Polo</th><th>Endereço</th><th>Status</th><th class="col-actions">Ações</th></tr></thead>
+        <table class="adm-table dd-hospital-table">
+            <thead>
+                <tr>
+                    <th>Hospital</th>
+                    <th>Responsável</th>
+                    <th>Telefone</th>
+                    <th>Endereço</th>
+                    <th>Status</th>
+                    <th class="col-actions">Ações</th>
+                </tr>
+            </thead>
             <tbody>
                 @forelse ($hospitais as $h)
+                    @php
+                        $enderecoLinhas = collect([
+                            $h->endereco,
+                            collect([$h->cidade, $h->uf])->filter()->implode('/'),
+                            $h->cepFormatado() ? 'CEP '.$h->cepFormatado() : null,
+                        ])->filter();
+                    @endphp
                     <tr>
-                        <td><strong>{{ $h->nome }}</strong></td>
-                        <td>{{ $h->polo?->nome ?? '—' }}</td>
-                        <td>{{ collect([$h->endereco, $h->cidade ? $h->cidade.'/'.$h->uf : null])->filter()->implode(' — ') ?: '—' }}</td>
+                        <td>
+                            <strong>{{ $h->nome }}</strong>
+                            <span class="muted-sm">{{ $h->polo?->nome ?? 'Sem polo' }}</span>
+                        </td>
+                        <td>{{ $h->responsavel ?: '—' }}</td>
+                        <td class="dd-hospital-phone">{{ $h->telefoneFormatado() ?: '—' }}</td>
+                        <td>
+                            @if ($enderecoLinhas->isEmpty())
+                                —
+                            @else
+                                @foreach ($enderecoLinhas as $i => $linha)
+                                    @if ($i === 0)
+                                        {{ $linha }}
+                                    @else
+                                        <span class="muted-sm">{{ $linha }}</span>
+                                    @endif
+                                @endforeach
+                            @endif
+                        </td>
                         <td>@include('doutores.partials.badge', ['status' => $h->status])</td>
                         <td class="col-actions">
                             <div class="row-actions">
@@ -30,21 +62,21 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-hospital"></i>Nenhum hospital cadastrado.</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state"><i class="bi bi-hospital"></i>Nenhum hospital cadastrado.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 </div>
 
-<dialog id="hospital-create-modal" class="adm-dialog adm-dialog--form" aria-labelledby="hospital-create-title" @if ($openCreate) data-open-on-load @endif>
-    <form method="POST" action="{{ route('doutores.hospitais.store') }}">
+<dialog id="hospital-create-modal" class="adm-dialog adm-dialog--form adm-dialog--wide" aria-labelledby="hospital-create-title" @if ($openCreate) data-open-on-load @endif>
+    <form method="POST" action="{{ route('doutores.hospitais.store') }}" novalidate data-dd-hospital-submit>
         @csrf
         <input type="hidden" name="_form" value="create">
         <div class="adm-form-modal-head">
             <div>
                 <h3 id="hospital-create-title">Novo hospital</h3>
-                <p>Cadastre o hospital e, se quiser, vincule-o a um polo.</p>
+                <p>Cadastre identificação, contato e localização. O CEP preenche o endereço automaticamente.</p>
             </div>
             <button type="button" class="adm-form-modal-close" onclick="admCloseDialog('hospital-create-modal')" aria-label="Fechar"><i class="bi bi-x-lg"></i></button>
         </div>
@@ -64,8 +96,8 @@
         $editModalId = 'hospital-edit-modal-'.$h->id;
         $openEdit = $ddOpenModal === $editModalId || $editErrorId === (int) $h->id;
     @endphp
-    <dialog id="{{ $editModalId }}" class="adm-dialog adm-dialog--form" aria-labelledby="hospital-edit-title-{{ $h->id }}" @if ($openEdit) data-open-on-load @endif>
-        <form method="POST" action="{{ route('doutores.hospitais.update', $h) }}">
+    <dialog id="{{ $editModalId }}" class="adm-dialog adm-dialog--form adm-dialog--wide" aria-labelledby="hospital-edit-title-{{ $h->id }}" @if ($openEdit) data-open-on-load @endif>
+        <form method="POST" action="{{ route('doutores.hospitais.update', $h) }}" novalidate data-dd-hospital-submit>
             @csrf
             @method('PUT')
             <input type="hidden" name="_form" value="edit">
@@ -88,3 +120,7 @@
         </form>
     </dialog>
 @endforeach
+
+@push('scripts')
+<script src="{{ asset('js/doutores-mascaras.js') }}?v={{ filemtime(public_path('js/doutores-mascaras.js')) }}" defer></script>
+@endpush

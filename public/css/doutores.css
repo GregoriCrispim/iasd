@@ -1230,6 +1230,38 @@ table.adm-table tbody tr:hover { background: #f8fbf9; }
 dialog.adm-dialog.adm-dialog--form.adm-dialog--user {
     width: min(760px, 96vw);
 }
+.dd-hospital-form { display: flex; flex-direction: column; gap: 18px; }
+.dd-form-section {
+    padding: 16px 16px 4px;
+    border: 1px solid var(--adm-border);
+    border-radius: 14px;
+    background: #f8fbf9;
+}
+.dd-form-section__head { margin-bottom: 12px; }
+.dd-form-section__head h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--dd-green-dark, #1a2e23);
+}
+.dd-form-section__head p {
+    margin: 4px 0 0;
+    color: var(--adm-muted);
+    font-size: 12.5px;
+}
+.dd-hospital-form .form-row,
+.dd-hospital-form > .dd-form-section > .field { margin-bottom: 14px; }
+.dd-hospital-form .form-row { align-items: start; }
+.dd-hospital-form .hint.is-error { color: var(--adm-danger); }
+.dd-hospital-form .hint.is-ok { color: #15803d; }
+.dd-hospital-form .hint.is-loading { color: #0f766e; }
+.input.is-invalid, .select.is-invalid {
+    border-color: var(--adm-danger);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+.dd-hospital-table td strong { display: block; }
+.dd-hospital-table .muted-sm { display: block; margin-top: 2px; }
+.dd-hospital-phone { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dd-alert { border-radius: 1rem; padding: .85rem 1rem; font-size: .92rem; margin-bottom: 1.25rem; }
 .dd-alert.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 .dd-alert.ok { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }

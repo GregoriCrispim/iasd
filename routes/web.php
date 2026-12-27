@@ -329,6 +329,7 @@ Route::prefix('doutores')->name('doutores.')->group(function () {
 
             Route::get('/hospitais', [D\HospitalController::class, 'index'])->name('hospitais.index');
             Route::get('/hospitais/create', [D\HospitalController::class, 'create'])->name('hospitais.create');
+            Route::get('/hospitais/cep/{cep}', [D\HospitalController::class, 'cep'])->name('hospitais.cep');
             Route::post('/hospitais', [D\HospitalController::class, 'store'])->name('hospitais.store');
             Route::get('/hospitais/{hospital}/edit', [D\HospitalController::class, 'edit'])->name('hospitais.edit');
             Route::put('/hospitais/{hospital}', [D\HospitalController::class, 'update'])->name('hospitais.update');

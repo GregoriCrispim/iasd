@@ -10,7 +10,9 @@ use App\Models\Doutores\Hospital;
 use App\Models\Doutores\Inscricao;
 use App\Models\Doutores\Plantao;
 use App\Models\Doutores\Polo;
+use App\Models\Doutores\PortalConfig;
 use App\Models\Doutores\Profile;
+use App\Models\Doutores\Publicacao;
 use App\Models\Doutores\SolicitacaoEstudo;
 use App\Models\Doutores\Testemunho;
 use App\Models\Role;
@@ -20,6 +22,7 @@ use App\Support\DoutoresPoloScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -223,7 +226,7 @@ class DoutoresAdminTest extends TestCase
             'titulo' => 'Notícia', 'conteudo' => 'Texto', 'status' => 'publicado',
             'imagens' => [UploadedFile::fake()->image('a.jpg')],
         ])->assertRedirect();
-        $pub = \App\Models\Doutores\Publicacao::firstOrFail();
+        $pub = Publicacao::firstOrFail();
         $this->assertCount(1, $pub->imagens);
         Storage::disk('doutores')->assertExists($pub->imagens[0]);
 
@@ -681,12 +684,12 @@ class DoutoresAdminTest extends TestCase
 
     public function test_public_publicacoes_and_comments(): void
     {
-        $pub = \App\Models\Doutores\Publicacao::create(['titulo' => 'Visita ao HRAN', 'conteudo' => 'Foi lindo', 'status' => 'publicado']);
-        $rascunho = \App\Models\Doutores\Publicacao::create(['titulo' => 'Oculta', 'status' => 'rascunho']);
+        $pub = Publicacao::create(['titulo' => 'Visita ao HRAN', 'conteudo' => 'Foi lindo', 'status' => 'publicado']);
+        $rascunho = Publicacao::create(['titulo' => 'Oculta', 'status' => 'rascunho']);
         $pub->comentarios()->create(['nome' => 'Aprovada', 'mensagem' => 'Visível', 'status' => 'aprovado']);
         $pub->comentarios()->create(['nome' => 'Pendente', 'mensagem' => 'Escondido', 'status' => 'pendente']);
 
-        \App\Models\Doutores\PortalConfig::query()->create(['id' => 'portal', 'titulo_hero' => 'Portal X', 'contato_email' => 'contato@portal.test']);
+        PortalConfig::query()->create(['id' => 'portal', 'titulo_hero' => 'Portal X', 'contato_email' => 'contato@portal.test']);
 
         $this->get(route('doutores.public.publicacoes.index'))
             ->assertOk()->assertSee('Visita ao HRAN')->assertDontSee('Oculta')->assertSee('Portal X')->assertSee('contato@portal.test');
@@ -716,5 +719,97 @@ class DoutoresAdminTest extends TestCase
         $this->get(route('doutores.configuracoes'))->assertRedirect(route('doutores.login'));
         $this->get(route('doutores.usuarios.index'))->assertRedirect(route('doutores.login'));
         $this->get(route('doutores.login'))->assertOk()->assertSee('Doutores de Esperança');
+    }
+
+    public function test_hospital_saves_responsavel_telefone_and_validates_cep_phone(): void
+    {
+        $admin = $this->adminUser();
+        $this->asDoutores($admin, 'administrador');
+
+        $this->get(route('doutores.configuracoes', ['aba' => 'hospitais']))
+            ->assertOk()
+            ->assertSee('Responsável')
+            ->assertSee('Telefone')
+            ->assertSee('data-dd-cep', false)
+            ->assertSee('data-dd-phone', false);
+
+        $this->post(route('doutores.hospitais.store'), [
+            'nome' => 'Hospital Contato',
+            'responsavel' => 'Maria Silva',
+            'telefone' => '(61) 99113-2590',
+            'cep' => '70340-908',
+            'endereco' => 'SGAS 915',
+            'cidade' => 'Brasília',
+            'uf' => 'df',
+            'status' => 'ativo',
+        ])->assertRedirect(route('doutores.configuracoes', ['aba' => 'hospitais']));
+
+        $hospital = Hospital::where('nome', 'Hospital Contato')->firstOrFail();
+        $this->assertSame('Maria Silva', $hospital->responsavel);
+        $this->assertSame('61991132590', $hospital->telefone);
+        $this->assertSame('70340908', $hospital->cep);
+        $this->assertSame('DF', $hospital->uf);
+
+        $this->post(route('doutores.hospitais.store'), [
+            'nome' => 'Hospital CEP inválido',
+            'cep' => '70340',
+            'uf' => 'DF',
+            'status' => 'ativo',
+        ])->assertSessionHasErrors('cep');
+
+        $this->post(route('doutores.hospitais.store'), [
+            'nome' => 'Hospital telefone inválido',
+            'telefone' => '(61) 9911',
+            'uf' => 'DF',
+            'status' => 'ativo',
+        ])->assertSessionHasErrors('telefone');
+
+        $this->put(route('doutores.hospitais.update', $hospital), [
+            'nome' => 'Hospital Contato',
+            'responsavel' => 'João Souza',
+            'telefone' => '(61) 3333-4444',
+            'cep' => '70340908',
+            'endereco' => 'SGAS 915',
+            'cidade' => 'Brasília',
+            'uf' => 'DF',
+            'status' => 'ativo',
+        ])->assertRedirect();
+
+        $hospital->refresh();
+        $this->assertSame('João Souza', $hospital->responsavel);
+        $this->assertSame('6133334444', $hospital->telefone);
+    }
+
+    public function test_hospital_cep_lookup_fills_address_and_is_admin_only(): void
+    {
+        Http::fake([
+            'viacep.com.br/*' => Http::response([
+                'cep' => '70340-908',
+                'logradouro' => 'SGAS 915',
+                'bairro' => 'Asa Sul',
+                'localidade' => 'Brasília',
+                'uf' => 'DF',
+            ]),
+        ]);
+
+        $admin = $this->adminUser();
+        $this->asDoutores($admin, 'administrador');
+
+        $this->getJson(route('doutores.hospitais.cep', ['cep' => '70340908']))
+            ->assertOk()
+            ->assertJson([
+                'cep' => '70340-908',
+                'endereco' => 'SGAS 915 — Asa Sul',
+                'cidade' => 'Brasília',
+                'uf' => 'DF',
+            ]);
+
+        $this->getJson(route('doutores.hospitais.cep', ['cep' => '123']))
+            ->assertStatus(422);
+
+        $coord = $this->makeUser('coord-cep@ex.com', ['doutores_coordenador']);
+        $this->asDoutores($coord, 'coordenador');
+        $this->getJson(route('doutores.hospitais.cep', ['cep' => '70340908']))
+            ->assertForbidden();
     }
 }
