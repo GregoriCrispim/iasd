@@ -1,7 +1,7 @@
 <?php
 
     // Fonte única dos cards do boletim digital e da seção de boletim da home.
-    $boletimBase = 'img/boletim/boletim_26_12_2026';
+    $boletimBase = 'img/boletim/boletim_02_01_27';
 
     $boletins = [
         // Com descrição (script DOCX) — ordem do script
@@ -18,6 +18,20 @@
             'alt' => 'Camisetas One Voice 27',
             'title' => 'Camisetas One Voice 27',
             'text' => 'One Voice27 nos une em uma grande missão global: apresentar Jesus Cristo ao mundo com uma mensagem bíblica unificada. Faça parte deste movimento e leve essa identidade no peito! Adquira sua camiseta OneVoice27. Vamos juntos falar em uma só voz, afinal, Jesus faz tudo novo. Acesse o link https://forms.gle/4W8Q2e8YoeGQ8nKJA e encomende a sua!',
+        ],
+        [
+            'type' => 'image',
+            'src' => $boletimBase . '/Jesus_tudo_novo2-1-480x270.jpg',
+            'alt' => 'Jesus Faz Tudo Novo — campanha missionária 2027',
+            'title' => 'Jesus Faz Tudo Novo',
+            'text' => 'A Igreja Adventista do Sétimo Dia iniciou os preparativos para um amplo movimento global de evangelismo que marcará o calendário de 2027. Sob o lema "Jesus Faz Tudo Novo", a campanha convida membros, comunidades e simpatizantes a levarem uma mensagem de renovação e esperança a cada lar, utilizando tanto a distribuição de materiais físicos quanto o alcance das redes digitais. Inspirada na expressão bíblica que dá nome ao projeto, a iniciativa vai muito além de uma ação pontual. "Jesus Faz Tudo Novo" intitula o livro missionário oficial da denominação para o próximo ano, além de batizar uma série de músicas, produções audiovisuais e conteúdos cristãos desenvolvidos especialmente para dialogar com diferentes públicos. O movimento integra o OneVoice27, uma estratégia mundial que busca unir as vozes dos fiéis em um propósito comum de comunicação e serviço. A proposta é que a mensagem do evangelho ultrapasse fronteiras geográficas e culturais, conectando a pregação tradicional como a entrega de exemplares impressos e o contato comunitário às ferramentas contemporâneas de mídia, streaming e redes sociais. O objetivo central é tornar a esperança bíblica acessível a todos, independentemente de onde estejam. "A mensagem de que Jesus faz tudo novo precisa chegar a cada pessoa e em cada canto do mundo", destaca o convite oficial da campanha.',
+        ],
+        [
+            'type' => 'image',
+            'src' => $boletimBase . '/Concurso Sul.jpeg',
+            'alt' => 'Concurso Jesus: O Desejado',
+            'title' => 'Concurso O Desejado de Todas as Nações',
+            'text' => 'Com o objetivo de inspirar os jovens a conhecerem Jesus mais profundamente por meio da leitura, o Ministério Jovem da Igreja Adventista na América do Sul lançou o concurso "Jesus: O Desejado". A iniciativa avaliará o conhecimento dos participantes sobre o livro "O Desejado de Todas as Nações". O concurso é destinado a jovens de 18 a 30 anos e será dividido em cinco etapas. As inscrições estão abertas até o dia 28 de fevereiro de 2027, e a grande final acontecerá em novembro, na sede sul-americana da Igreja, em Brasília. Os três primeiros colocados serão premiados com viagens inesquecíveis: 1º lugar: viagem para os Estados Unidos; 2º lugar: viagem para a Argentina; 3º lugar: viagem para Gaspar Alto, em Santa Catarina. Faça já a sua inscrição! https://giving.7me.app/guest-donation/church/46bb0f88-6fb4-4c9f-9c44-89b971a5081a',
         ],
         [
             'type' => 'image',
@@ -158,6 +172,13 @@
             'alt' => 'Clipe Coral Juvenil',
             'title' => 'Clipe Coral Juvenil',
             'text' => 'No dia 4 de dezembro, o Coral Juvenil de Brasília lançou seu primeiro videoclipe. Já está disponível em todas as plataformas digitais! Assista!',
+        ],
+        [
+            'type' => 'image',
+            'src' => $boletimBase . '/Série Atos.jpg',
+            'alt' => 'Série de Janeiro — Até Que Todos Ouçam!',
+            'title' => 'Série de Janeiro',
+            'text' => 'O que uma mulher estrangeira, um oficial romano e filósofos gregos têm em comum? Todos eles fazem parte de uma história que mudou a maneira como os primeiros cristãos enxergavam o mundo. Uma jornada pelas páginas de Atos para redescobrir algo surpreendente sobre Deus, as pessoas e o alcance do evangelho. ATÉ QUE TODOS OUÇAM! A nova série de janeiro aos domingos, sempre às 19h. Venha e traga toda a família!',
         ],
         [
             'type' => 'image',
